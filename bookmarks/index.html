@@ -206,6 +206,15 @@
     .drag-ghost { position: fixed; z-index: 1000; transform: translate(-50%, -130%); max-width: 180px; padding: 8px 12px; overflow: hidden; border: 2px solid var(--brand); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 22px #2e1b5a33; }
     .field textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; font-weight: 450; resize: vertical; }
     .slot-memo { color: var(--brand-dark); }
+    .brand-heading { flex: 1; max-width: 1000px; }
+    .brand { width: 100%; margin-left: 0; padding: 5px 12px 5px 5px; border: 1px solid var(--line); }
+    #site-title { flex: 1; }
+    .brand-pencil { flex-shrink: 0; }
+    #site-title-dialog { width: min(760px, calc(100% - 28px)); max-width: none; }
+    @media (max-width: 620px) {
+      .top-inner { flex-wrap: wrap; justify-content: flex-end; padding-block: 8px; }
+      .brand-heading { flex-basis: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -401,7 +410,7 @@
         <h2 id="site-title-dialog-heading">상단 제목 수정</h2>
       </div>
       <label class="field">제목
-        <input id="site-title-input" type="text" maxlength="80" aria-describedby="site-title-error" required autocomplete="off">
+        <input id="site-title-input" type="text" maxlength="200" aria-describedby="site-title-error" required autocomplete="off">
       </label>
       <p class="error" id="site-title-error" role="alert"></p>
       <div class="dialog-actions">
@@ -423,7 +432,7 @@
   const STORAGE_KEY = "bookmark-shelf:v3";
   const LEGACY_STORAGE_KEY = "bookmark-shelf:v1";
   const DEFAULT_SITE_TITLE = "북마크 서랍";
-  const MAX_SITE_TITLE_LENGTH = 80;
+  const MAX_SITE_TITLE_LENGTH = 200;
   const MAX_NOTE_LENGTH = 1000;
   const MAX_BOOKMARK_MEMO = 500;
   const MAX_BACKUP_SIZE = 10 * 1024 * 1024;
