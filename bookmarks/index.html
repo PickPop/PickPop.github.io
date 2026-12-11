@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -198,8 +198,8 @@
       .folder-meta-right { gap: 4px; }
       #grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    #setup-fields[hidden], #unlock-fields[hidden], #forget-connection[hidden] { display: none; }
-    #forget-connection { width: 100%; margin-top: 8px; }
+    #setup-fields[hidden], #unlock-fields[hidden], #forget-connection[hidden], #make-key[hidden] { display: none; }
+    #forget-connection, #make-key { width: 100%; margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -219,18 +219,20 @@
         <label class="field">접속키 (GitHub 토큰)
           <input id="gh-token" type="password" autocomplete="off" placeholder="github_pat_…">
         </label>
-        <label class="field">이 기기 잠금 비밀번호 (선택)
-          <input id="gh-lock" type="password" autocomplete="new-password" placeholder="비워두면 바로 열립니다">
+        <label class="field">새 비밀번호 (설정 파일을 만들 때만)
+          <input id="gh-lock" type="password" autocomplete="new-password" placeholder="12자 이상">
         </label>
       </div>
       <div id="unlock-fields" hidden>
-        <label class="field">잠금 비밀번호
+        <label class="field">비밀번호
           <input id="unlock-password" type="password" autocomplete="current-password">
         </label>
+        <label class="check-field"><input id="keep-open" type="checkbox"> 이 기기에서는 다음부터 바로 열기</label>
       </div>
       <p class="error" id="pin-error" role="alert"></p>
       <button class="button primary" type="submit">열기</button>
-      <button class="button" id="forget-connection" type="button" hidden>접속키 다시 입력</button>
+      <button class="button" id="make-key" type="button" hidden>비밀번호 설정 파일 만들기</button>
+      <button class="button" id="forget-connection" type="button" hidden>접속키로 직접 연결</button>
     </form>
   </main>
   <div id="bookmark-app" hidden>
@@ -254,7 +256,7 @@
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m-4-4 4 4 4-4M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></svg>
           백업 저장
         </button>
-        <button class="button" id="disconnect" type="button">연결 해제</button>
+        <button class="button" id="disconnect" type="button">로그아웃</button>
         <input id="import-file" type="file" accept=".json,application/json" hidden>
       </div>
     </div>
@@ -418,6 +420,9 @@
   const API_ROOT = "https://api.github.com";
   const DATA_FILE = "bookmarks.json";
   const CONNECTION_KEY = "bookmark-shelf:github";
+  const KEY_FILE = "./key.json";
+  const KEY_ITERATIONS = 2000000;
+  const MIN_PASSWORD_LENGTH = 12;
   const byId = (id) => document.getElementById(id);
 
   const folderTabs = byId("folder-tabs");
@@ -585,32 +590,45 @@
   function readConnection() {
     try {
       const saved = JSON.parse(localStorage.getItem(CONNECTION_KEY));
-      return saved?.owner && saved.repo && (saved.token || saved.secret) ? saved : null;
+      return saved?.owner && saved.repo && saved.token ? saved : null;
     } catch {
       return null;
     }
   }
 
-  async function lockKey(password, salt) {
-    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
-    return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 600000 },
+  async function lockKey(password, salt, iterations) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations },
       base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   }
 
-  async function sealToken(token, password) {
+  async function sealToken(target, token, password) {
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await lockKey(password, salt), new TextEncoder().encode(token));
-    return { salt: toBase64(salt), iv: toBase64(iv), data: toBase64(new Uint8Array(sealed)) };
+    const key = await lockKey(password, salt, KEY_ITERATIONS);
+    const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(token));
+    return { version: 1, owner: target.owner, repo: target.repo, iterations: KEY_ITERATIONS,
+      salt: toBase64(salt), iv: toBase64(iv), data: toBase64(new Uint8Array(sealed)) };
   }
 
-  async function openToken(secret, password) {
+  async function openToken(file, password) {
     try {
-      const key = await lockKey(password, fromBase64(secret.salt));
-      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromBase64(secret.iv) }, key, fromBase64(secret.data));
+      const key = await lockKey(password, fromBase64(file.salt), file.iterations);
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromBase64(file.iv) }, key, fromBase64(file.data));
       return new TextDecoder().decode(plain);
     } catch {
-      throw new Error("wrong_lock");
+      throw new Error("wrong_password");
+    }
+  }
+
+  async function readKeyFile() {
+    try {
+      const response = await fetch(KEY_FILE, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+      if (!response.ok) return null;
+      const file = await response.json();
+      return file?.version === 1 && file.owner && file.repo && file.data ? file : null;
+    } catch {
+      return null;
     }
   }
 
@@ -1412,17 +1430,22 @@
   const ghLock = byId("gh-lock");
   const unlockPassword = byId("unlock-password");
   const forgetButton = byId("forget-connection");
+  const keepOpen = byId("keep-open");
+  const makeKeyButton = byId("make-key");
+  let keyFile = null;
+  let passwordMode = false;
 
-  function showConnectForm() {
+  function showConnectForm(manual = false) {
     const saved = readConnection();
-    const locked = Boolean(saved?.secret);
-    setupFields.hidden = locked;
-    unlockFields.hidden = !locked;
-    forgetButton.hidden = !locked;
-    ghOwner.value = saved?.owner
+    passwordMode = Boolean(keyFile) && !manual && !saved;
+    setupFields.hidden = passwordMode;
+    unlockFields.hidden = !passwordMode;
+    forgetButton.hidden = !passwordMode;
+    makeKeyButton.hidden = passwordMode;
+    ghOwner.value = saved?.owner || keyFile?.owner
       || (location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "");
-    if (saved?.repo) ghRepo.value = saved.repo;
-    (locked ? unlockPassword : ghOwner.value ? ghToken : ghOwner).focus();
+    ghRepo.value = saved?.repo || keyFile?.repo || ghRepo.value;
+    (passwordMode ? unlockPassword : ghOwner.value ? ghToken : ghOwner).focus();
   }
 
   async function open(target, token, remember) {
@@ -1457,7 +1480,7 @@
 
   function showConnectError(error) {
     const messages = {
-      wrong_lock: "잠금 비밀번호가 맞지 않아요.",
+      wrong_password: "비밀번호가 맞지 않아요.",
       unauthorized: "접속키가 틀렸거나 기간이 끝났어요. 새 키를 입력해 주세요.",
       not_found: "저장소를 찾지 못했어요. 이름과 토큰의 저장소 선택을 확인해 주세요.",
       forbidden: "접속키에 이 저장소 권한이 없어요.",
@@ -1465,52 +1488,95 @@
       rate_limited: "요청이 많아요. 잠시 후 다시 시도해 주세요."
     };
     showError(pinError, messages[error.message] ?? "GitHub에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
-    if (error.message === "unauthorized" && readConnection()?.secret) {
+    if (error.message === "unauthorized") {
       localStorage.removeItem(CONNECTION_KEY);
-      showConnectForm();
+      showConnectForm(true);
     }
+  }
+
+  function readForm() {
+    const target = { owner: ghOwner.value.trim(), repo: ghRepo.value.trim() };
+    const token = ghToken.value.trim();
+    if (!target.owner || !target.repo || !/^[\x21-\x7e]+$/.test(token)) {
+      showError(pinError, "사용자 이름, 저장소 이름, 접속키를 입력해 주세요.");
+      return null;
+    }
+    return { target, token };
   }
 
   pinForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (loading) return;
-    const saved = readConnection();
-    if (saved?.secret) {
+    if (passwordMode) {
+      showError(pinError);
+      pinSubmit.disabled = true;
+      pinSubmit.textContent = "비밀번호 확인 중…";
       try {
-        await open(saved, await openToken(saved.secret, unlockPassword.value));
+        const token = await openToken(keyFile, unlockPassword.value);
+        const target = { owner: keyFile.owner, repo: keyFile.repo };
+        await open(target, token, keepOpen.checked ? { ...target, token } : null);
       } catch (error) {
         showConnectError(error);
+      } finally {
+        pinSubmit.disabled = false;
+        pinSubmit.textContent = "열기";
       }
       return;
     }
-    const target = { owner: ghOwner.value.trim(), repo: ghRepo.value.trim() };
-    if (saved?.token && !ghToken.value && target.owner === saved.owner && target.repo === saved.repo) {
+    const saved = readConnection();
+    if (saved && !ghToken.value) {
       await open(saved, saved.token);
       return;
     }
-    const token = ghToken.value.trim();
+    const form = readForm();
+    if (form) await open(form.target, form.token, { ...form.target, token: form.token });
+  });
+
+  makeKeyButton.addEventListener("click", async () => {
+    if (loading) return;
+    showError(pinError);
+    const form = readForm();
+    if (!form) return;
     const password = ghLock.value;
-    if (!target.owner || !target.repo || !/^[\x21-\x7e]+$/.test(token)) {
-      showError(pinError, "사용자 이름, 저장소 이름, 접속키를 입력해 주세요.");
+    if (password.length < MIN_PASSWORD_LENGTH || /^\d+$/.test(password)) {
+      showError(pinError, `비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상, 숫자만으로는 안 돼요.`);
       return;
     }
-    if (password && password.length < 4) {
-      showError(pinError, "잠금 비밀번호는 4자 이상으로 해 주세요.");
-      return;
+    makeKeyButton.disabled = true;
+    makeKeyButton.textContent = "만드는 중…";
+    try {
+      connection = form.target;
+      sessionToken = form.token;
+      await checkRepository();
+      const file = await sealToken(form.target, form.token, password);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: "application/json" }));
+      const download = element("a");
+      download.href = url;
+      download.download = "key.json";
+      document.body.append(download);
+      download.click();
+      download.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      ghLock.value = "";
+      showError(pinError, "key.json을 받았어요. 깃허브의 bookmarks 폴더에 올려 주세요.");
+    } catch (error) {
+      showConnectError(error);
+    } finally {
+      sessionToken = "";
+      makeKeyButton.disabled = false;
+      makeKeyButton.textContent = "비밀번호 설정 파일 만들기";
     }
-    const remember = password ? { ...target, secret: await sealToken(token, password) } : { ...target, token };
-    await open(target, token, remember);
   });
 
   function forget() {
     localStorage.removeItem(CONNECTION_KEY);
     location.reload();
   }
-  forgetButton.addEventListener("click", forget);
+  forgetButton.addEventListener("click", () => showConnectForm(true));
   byId("disconnect").addEventListener("click", () => {
     const message = dirty
       ? "아직 저장되지 않은 변경이 있어요. 그래도 이 기기의 연결을 해제할까요?"
-      : "이 기기에 저장된 접속키를 지울까요? 북마크는 GitHub에 그대로 남아요.";
+      : "로그아웃할까요? 북마크는 GitHub에 그대로 남아요.";
     if (!window.confirm(message)) return;
     dirty = false;
     forget();
@@ -1585,7 +1651,7 @@
     input.addEventListener("input", () => showError(pinError));
   }
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted && readConnection()?.secret) location.reload();
+    if (event.persisted && !readConnection()) location.reload();
   });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) void refreshServer();
@@ -1612,9 +1678,14 @@
     if (!folderDialog.open) editingFolderId = null;
   });
 
-  showConnectForm();
   const remembered = readConnection();
-  if (remembered?.token) void open(remembered, remembered.token);
+  pinSubmit.disabled = true;
+  void readKeyFile().then((file) => {
+    keyFile = file;
+    pinSubmit.disabled = false;
+    showConnectForm();
+    if (remembered) void open(remembered, remembered.token);
+  });
 })();
   </script>
 </body>
