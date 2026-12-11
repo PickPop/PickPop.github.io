@@ -200,6 +200,10 @@
     }
     #setup-fields[hidden], #unlock-fields[hidden], #forget-connection[hidden], #make-key[hidden] { display: none; }
     #forget-connection, #make-key { width: 100%; margin-top: 8px; }
+    .folder-tab.is-drop-target { outline: 2px solid var(--brand); outline-offset: -2px; background: var(--tint); }
+    .slot-link { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .drag-hint { margin: 8px 0 0; color: var(--muted); font-size: 11px; text-align: center; }
+    .drag-ghost { position: fixed; z-index: 1000; transform: translate(-50%, -130%); max-width: 180px; padding: 8px 12px; overflow: hidden; border: 2px solid var(--brand); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 22px #2e1b5a33; }
   </style>
 </head>
 <body>
@@ -305,6 +309,7 @@
         </div>
         <p id="hidden-slots" hidden></p>
         <div id="grid"></div>
+        <p class="drag-hint">북마크를 끌면 위치가 바뀌고, 폴더 이름 위에 놓으면 그 폴더로 옮겨져요. 휴대폰은 길게 누른 뒤 끄세요.</p>
         <nav id="slot-pagination" aria-label="슬롯 페이지" hidden>
           <button class="button" id="slot-page-prev" type="button">이전</button>
           <span id="slot-page-status" tabindex="-1" aria-live="polite"></span>
@@ -909,7 +914,10 @@
       }, "folder");
       tab.append(element("span", "folder-tab-name", folder.name));
       tab.dataset.folderId = folder.id;
-      if (state.folders.length > 1) makeFolderDraggable(tab, folder.id);
+      if (state.folders.length > 1) {
+        makeFolderDraggable(tab, folder.id);
+        acceptBookmarkOnFolder(tab, folder.id);
+      }
       if (folder.id === state.activeFolderId) tab.setAttribute("aria-current", "true");
       return tab;
     }));
@@ -946,6 +954,113 @@
     focusSlot(destination, ".slot-link");
   }
 
+  function moveToFolder(sourceId, from, targetId, bookmarkId) {
+    const source = state.folders.find((folder) => folder.id === sourceId);
+    const target = state.folders.find((folder) => folder.id === targetId);
+    if (!source || !target || source === target) return;
+    const bookmark = source.slots[from];
+    if (!bookmark || bookmark.id !== bookmarkId) return;
+    const index = firstFreeSlot(target);
+    target.slots[index] = bookmark;
+    delete source.slots[from];
+    target.slotCount = Math.max(target.slotCount, index + 1);
+    persist();
+    notify(`${target.name} 폴더로 옮겼어요.`);
+  }
+
+  function acceptBookmarkOnFolder(tab, folderId) {
+    const accepts = () => drag?.kind === "slot" && drag.folderId !== folderId;
+    tab.addEventListener("dragover", (event) => {
+      if (accepts()) highlightDrop(event, tab, "is-drop-target");
+    });
+    tab.addEventListener("dragleave", (event) => leaveDrop(event, tab));
+    tab.addEventListener("drop", (event) => {
+      if (!accepts()) return;
+      event.preventDefault();
+      const { folderId: sourceId, index, bookmarkId } = drag;
+      stopDrag();
+      moveToFolder(sourceId, index, folderId, bookmarkId);
+    });
+  }
+
+  function makeSlotTouchDraggable(anchor, slot, folderId, index, bookmarkId) {
+    let timer = 0;
+    let start = null;
+    let ghost = null;
+    let touching = false;
+
+    const dropTarget = (touch) => {
+      const node = document.elementFromPoint(touch.clientX, touch.clientY)?.closest(".slot, .folder-tab");
+      if (!node || node === slot) return null;
+      if (node.classList.contains("folder-tab")) return node.dataset.folderId === folderId ? null : node;
+      return node;
+    };
+    const place = (touch) => {
+      ghost.style.left = `${touch.clientX}px`;
+      ghost.style.top = `${touch.clientY}px`;
+    };
+    const finish = () => {
+      clearTimeout(timer);
+      anchor.draggable = true;
+      if (!ghost) return false;
+      ghost.remove();
+      ghost = null;
+      stopDrag();
+      return true;
+    };
+
+    anchor.addEventListener("touchstart", (event) => {
+      finish();
+      if (event.touches.length !== 1) return;
+      touching = true;
+      anchor.draggable = false;
+      const touch = event.touches[0];
+      start = { clientX: touch.clientX, clientY: touch.clientY };
+      timer = setTimeout(() => {
+        stopDrag();
+        drag = { kind: "slot", folderId, index, bookmarkId, source: slot, target: null };
+        slot.classList.add("is-dragging");
+        ghost = element("div", "drag-ghost", anchor.title);
+        document.body.append(ghost);
+        place(start);
+        navigator.vibrate?.(30);
+      }, 400);
+    }, { passive: true });
+    anchor.addEventListener("touchmove", (event) => {
+      const touch = event.touches[0];
+      if (!ghost) {
+        if (Math.hypot(touch.clientX - start.clientX, touch.clientY - start.clientY) > 10) clearTimeout(timer);
+        return;
+      }
+      event.preventDefault();
+      place(touch);
+      if (touch.clientY < 70) window.scrollBy(0, -14);
+      else if (touch.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
+      clearDropTarget();
+      const target = dropTarget(touch);
+      if (target && drag) {
+        drag.target = target;
+        target.classList.add("is-drop-target");
+      }
+    }, { passive: false });
+    anchor.addEventListener("touchend", (event) => {
+      setTimeout(() => { touching = false; }, 500);
+      const target = ghost ? dropTarget(event.changedTouches[0]) : null;
+      if (!finish()) return;
+      event.preventDefault();
+      if (!target) return;
+      if (target.classList.contains("folder-tab")) moveToFolder(folderId, index, target.dataset.folderId, bookmarkId);
+      else moveSlot(folderId, index, Number(target.dataset.index), bookmarkId);
+    });
+    anchor.addEventListener("touchcancel", () => {
+      touching = false;
+      finish();
+    });
+    anchor.addEventListener("contextmenu", (event) => {
+      if (touching) event.preventDefault();
+    });
+  }
+
   function makeSlotDropTarget(slot, folderId, index) {
     const acceptsSlot = () => drag?.kind === "slot" && drag.folderId === folderId && drag.index !== index;
     slot.addEventListener("dragover", (event) => {
@@ -968,6 +1083,7 @@
       startDrag(event, slot, { kind: "slot", folderId, index, bookmarkId });
     });
     anchor.addEventListener("dragend", stopDrag);
+    makeSlotTouchDraggable(anchor, slot, folderId, index, bookmarkId);
     anchor.addEventListener("keydown", (event) => {
       const direction = keyboardDirection(event);
       if (!direction) return;
