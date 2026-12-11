@@ -304,8 +304,15 @@ legend();head();
 const had=load();render();
 // 링크모음(../index.html)에서 번호별 상품 이름·링크 읽기
 fetch("../index.html",{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/const D=(\[\[[\s\S]*?\]\]);/);if(!m)return;JSON.parse(m[1]).forEach(r=>LINKS.set(+r[0],r))}).catch(()=>{});
-// 처음 여는 기기면 깃허브의 data.json으로 시작
-if(!had)fetch("data.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.videos)&&d.videos.length){DB=d;try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}render()}}).catch(()=>{});
+// 열 때마다 깃허브의 data.json을 확인해 더 최신이면 자동 반영
+fetch("data.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{
+  if(!d||!Array.isArray(d.videos)||!d.videos.length)return;
+  if(!had||(d.updated&&(!DB.updated||new Date(d.updated)>new Date(DB.updated)))){
+    DB={videos:d.videos,updated:d.updated||""};
+    try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
+    render();
+  }
+}).catch(()=>{});
 setInterval(()=>{if($("#ov").hidden)render()},60000);
 </script>
 </body>
