@@ -246,6 +246,16 @@
     .color-pick [data-color="red"] { color: #d6293e; }
     .color-pick [aria-pressed="true"] { border: 2px solid var(--brand); background: var(--tint); }
     .cal-hint { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
+    #today-alert { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 12px 16px; border: 1px solid #c9bdf3; border-left: 6px solid var(--brand); border-radius: 10px; background: var(--tint); }
+    #today-alert[hidden] { display: none; }
+    .today-body { flex: 1; min-width: 0; font-size: 14px; }
+    #today-text { max-height: 30vh; margin: 4px 0 0; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+    #today-ok { flex-shrink: 0; background: var(--panel); }
+    #today-alert.is-important { border-color: #e8a0a9; border-left-color: #d6293e; background: #fff0f1; color: #b5182d; font-weight: 800; }
+    .note-item.is-important, .cal-entry.is-important { border: 2px solid #d6293e; background: #fff0f1; }
+    .note-item.is-important .note-text, .cal-entry.is-important span { color: #b5182d; font-weight: 800; }
+    .cal-day.is-important::after { background: #d6293e; width: 7px; height: 7px; left: calc(50% - 3.5px); bottom: 2px; }
+    .important-check { margin: 7px 0 0; }
   </style>
 </head>
 <body>
@@ -308,6 +318,13 @@
     </div>
   </header>
 
+  <div class="wrap" id="today-alert" role="status" hidden>
+    <div class="today-body">
+      <strong id="today-title"></strong>
+      <p id="today-text"></p>
+    </div>
+    <button class="button" id="today-ok" type="button">확인</button>
+  </div>
   <main class="wrap workspace">
     <div class="bookmark-pane">
     <section class="quick" aria-labelledby="quick-heading">
@@ -386,6 +403,7 @@
       <h2 id="notes-heading">메모</h2>
       <form id="note-form" novalidate>
         <textarea id="note-input" rows="3" maxlength="1000" aria-label="메모 내용" placeholder="짧은 메모를 남겨 보세요." required></textarea>
+        <label class="check-field important-check"><input id="note-important" type="checkbox"> 중요 메모</label>
         <p class="error" id="note-error" role="alert"></p>
         <div class="note-actions">
           <button class="button" id="note-cancel" type="button" hidden>취소</button>
@@ -406,6 +424,7 @@
       <label class="field">메모
         <textarea id="day-text" rows="5" maxlength="1000" placeholder="이 날짜의 일정이나 메모"></textarea>
       </label>
+      <label class="check-field important-check"><input id="day-important" type="checkbox"> 중요 메모</label>
       <fieldset class="color-pick">
         <legend>날짜 숫자 색 (누르면 바로 저장)</legend>
         <input id="day-color" type="hidden">
@@ -622,7 +641,8 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !day) continue;
       const text = typeof day.text === "string" ? day.text.trim().slice(0, MAX_NOTE_LENGTH) : "";
       const color = ["black", "red"].includes(day.color) ? day.color : "";
-      if (text || color) days[key] = { ...(text ? { text } : {}), ...(color ? { color } : {}) };
+      if (text || color) days[key] = { ...(text ? { text } : {}), ...(color ? { color } : {}),
+        ...(text && day.important === true ? { important: true } : {}), ...(text && day.seen === true ? { seen: true } : {}) };
     }
     return { days };
   }
@@ -676,7 +696,7 @@
       if (!note || typeof note.id !== "string" || !note.id || noteIds.has(note.id) ||
         typeof note.text !== "string" || !note.text.trim() || note.text.length > MAX_NOTE_LENGTH) throw invalid();
       noteIds.add(note.id);
-      return { id: note.id, text: note.text.trim() };
+      return { id: note.id, text: note.text.trim(), ...(note.important === true ? { important: true } : {}) };
     });
     return { version: DATA_VERSION, title: title.trim(), activeFolderId, folders, notes, calendar: readCalendar(data.calendar) };
   }
@@ -1265,6 +1285,7 @@
   const dayDialog = byId("day-dialog");
   const dayText = byId("day-text");
   const dayColor = byId("day-color");
+  const dayImportant = byId("day-important");
   const dayDelete = byId("day-delete");
   const calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let editingDay = "";
@@ -1287,6 +1308,7 @@
     const day = state.calendar.days[editingDay];
     byId("day-dialog-title").textContent = `${date.getFullYear()}년 ${dayLabel(date)}`;
     dayText.value = day?.text || "";
+    dayImportant.checked = day?.important === true;
     dayColor.value = day?.color || "";
     for (const choice of dayDialog.querySelectorAll("[data-color]")) {
       choice.setAttribute("aria-pressed", String(choice.dataset.color === dayColor.value));
@@ -1296,8 +1318,11 @@
     dayText.focus();
   }
 
-  function saveDay(text, color) {
-    if (text || color) state.calendar.days[editingDay] = { ...(text ? { text } : {}), ...(color ? { color } : {}) };
+  function saveDay(text, color, important = state.calendar.days[editingDay]?.important === true) {
+    const before = state.calendar.days[editingDay];
+    const seen = before?.seen === true && before.text === text && (before.important === true) === important;
+    if (text || color) state.calendar.days[editingDay] = { ...(text ? { text } : {}), ...(color ? { color } : {}),
+      ...(text && important ? { important: true } : {}), ...(seen ? { seen: true } : {}) };
     else delete state.calendar.days[editingDay];
     dayDialog.close();
     persist();
@@ -1324,23 +1349,44 @@
       });
       if (isRed(date, day)) cell.classList.add("is-red");
       if (day?.text) cell.classList.add("has-memo");
+      if (day?.important) cell.classList.add("is-important");
       if (key === today) cell.classList.add("is-today");
       cell.title = day?.text || "";
-      cell.setAttribute("aria-label", `${dayLabel(date)}${day?.text ? ", 메모 있음" : ""}`);
+      cell.setAttribute("aria-label", `${dayLabel(date)}${day?.important ? ", 중요 메모 있음" : day?.text ? ", 메모 있음" : ""}`);
       return cell;
     }));
     const items = dates.filter((date) => state.calendar.days[dayKey(date)]?.text).map((date) => {
       const day = state.calendar.days[dayKey(date)];
-      const entry = button("cal-entry", dayLabel(date), () => openDay(date));
+      const entry = button(day.important ? "cal-entry is-important" : "cal-entry", dayLabel(date), () => openDay(date));
       entry.removeAttribute("aria-label");
       entry.title = "눌러서 수정";
-      entry.append(element("strong", isRed(date, day) ? "is-red" : "", dayLabel(date)), element("span", "", day.text));
+      entry.append(element("strong", isRed(date, day) ? "is-red" : "", dayLabel(date)), element("span", "", day.important ? `❗ ${day.text}` : day.text));
       const item = element("li");
       item.append(entry);
       return item;
     });
     calList.replaceChildren(...(items.length ? items : [element("li", "notes-empty", "이 달에는 메모가 없어요.")]));
+    renderTodayAlert();
   }
+
+  function renderTodayAlert() {
+    const now = new Date();
+    const day = state.calendar.days[dayKey(now)];
+    const box = byId("today-alert");
+    box.hidden = !day?.text || day.seen === true;
+    if (box.hidden) return;
+    box.classList.toggle("is-important", day.important === true);
+    byId("today-title").textContent = `${day.important ? "❗ 중요 알림" : "📅 오늘의 메모"} · ${dayLabel(now)}`;
+    byId("today-text").textContent = day.text;
+  }
+  byId("today-ok").addEventListener("click", () => {
+    const day = state.calendar.days[dayKey(new Date())];
+    if (day) {
+      day.seen = true;
+      persist();
+    } else renderTodayAlert();
+  });
+  setInterval(renderTodayAlert, 60000);
 
   function moveMonth(step) {
     if (step) calMonth.setMonth(calMonth.getMonth() + step);
@@ -1357,11 +1403,11 @@
   });
   byId("day-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    saveDay(dayText.value.trim(), dayColor.value);
+    saveDay(dayText.value.trim(), dayColor.value, dayImportant.checked);
   });
   dayDelete.addEventListener("click", () => saveDay("", ""));
   for (const choice of dayDialog.querySelectorAll("[data-color]")) {
-    choice.addEventListener("click", () => saveDay(dayText.value.trim(), choice.dataset.color));
+    choice.addEventListener("click", () => saveDay(dayText.value.trim(), choice.dataset.color, dayImportant.checked));
   }
 
   function render() {
@@ -1412,6 +1458,7 @@
   function resetNoteForm() {
     editingNoteId = null;
     noteInput.value = "";
+    byId("note-important").checked = false;
     noteSubmit.textContent = "메모 저장";
     noteCancel.hidden = true;
     showError(noteError);
@@ -1444,11 +1491,12 @@
 
   function renderNotes() {
     const items = state.notes.map((note) => {
-      const item = element("li", "note-item");
+      const item = element("li", note.important ? "note-item is-important" : "note-item");
       const actions = element("div", "note-actions");
       const edit = button("button note-edit", "메모 수정", () => {
         editingNoteId = note.id;
         noteInput.value = note.text;
+        byId("note-important").checked = note.important === true;
         noteSubmit.textContent = "수정 저장";
         noteCancel.hidden = false;
         showError(noteError);
@@ -1464,7 +1512,9 @@
       edit.textContent = "수정";
       remove.textContent = "삭제";
       actions.append(edit, remove);
-      item.append(renderNoteText(note.text), actions);
+      const body = renderNoteText(note.text);
+      if (note.important) body.prepend("❗ ");
+      item.append(body, actions);
       return item;
     });
     noteList.replaceChildren(...(items.length ? items : [element("li", "notes-empty", "저장한 메모가 없어요.")]));
@@ -1738,8 +1788,10 @@
         return;
       }
       note.text = text;
+      if (byId("note-important").checked) note.important = true;
+      else delete note.important;
     } else {
-      state.notes.unshift({ id: makeId(), text });
+      state.notes.unshift({ id: makeId(), text, ...(byId("note-important").checked ? { important: true } : {}) });
     }
     resetNoteForm();
     persist();
