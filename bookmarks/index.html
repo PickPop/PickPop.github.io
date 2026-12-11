@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%235b3fc4%22/%3E%3Cpath%20d%3D%22M10%207h12a1%201%200%200%201%201%201v18l-7-5-7%205V8a1%201%200%200%201%201-1z%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="폴더와 슬롯으로 정리하는 개인 북마크 페이지">
   <meta name="theme-color" content="#f7f7fc">
@@ -206,15 +207,39 @@
     .drag-ghost { position: fixed; z-index: 1000; transform: translate(-50%, -130%); max-width: 180px; padding: 8px 12px; overflow: hidden; border: 2px solid var(--brand); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 22px #2e1b5a33; }
     .field textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; font-weight: 450; resize: vertical; }
     .slot-memo { color: var(--brand-dark); }
-    .brand-heading { flex: 1; max-width: 1000px; }
-    .brand { width: 100%; margin-left: 0; padding: 5px 12px 5px 5px; border: 1px solid var(--line); }
-    #site-title { flex: 1; }
+    .brand-heading { flex: 0 1 330px; min-width: 0; }
+    .brand { width: 100%; margin-left: 0; padding: 4px 10px 4px 4px; border: 1px solid var(--line); }
+    #site-title { flex: 1; -webkit-line-clamp: 1; }
     .brand-pencil { flex-shrink: 0; }
     #site-title-dialog { width: min(760px, calc(100% - 28px)); max-width: none; }
-    @media (max-width: 620px) {
-      .top-inner { flex-wrap: wrap; justify-content: flex-end; padding-block: 8px; }
-      .brand-heading { flex-basis: 100%; }
-    }
+    #folder-heading { cursor: pointer; }
+    #folder-heading:hover { color: var(--brand-dark); text-decoration: underline; text-underline-offset: 3px; }
+    .side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; max-height: calc(100dvh - 32px); overflow-y: auto; }
+    .side .notes { position: static; max-height: none; }
+    .side #note-list { overflow: visible; }
+    .calendar { flex-shrink: 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+    .side .notes { flex-shrink: 0; }
+    .cal-head { display: flex; align-items: center; gap: 6px; }
+    .cal-head h2 { flex: 1; margin: 0; text-align: center; font-size: 16px; }
+    .cal-head .button { min-height: 28px; padding-inline: 9px; }
+    .cal-week, #cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+    .cal-week { margin: 10px 0 4px; color: var(--muted); font-size: 11px; text-align: center; }
+    .cal-day { position: relative; min-height: 36px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #111; font-size: 13px; }
+    .cal-day:hover { background: var(--tint); }
+    .cal-day.is-red, .cal-entry strong.is-red { color: #d6293e; }
+    .cal-day.is-today { border-color: var(--brand); font-weight: 800; }
+    .cal-day.has-memo { background: var(--tint); }
+    .cal-day.has-memo::after { content: ""; position: absolute; left: calc(50% - 2.5px); bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--brand); }
+    .cal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; }
+    .cal-foot .check-field { margin: 0; }
+    .cal-foot .button { min-height: 28px; }
+    #cal-list { display: grid; gap: 6px; max-height: 260px; margin: 10px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+    #cal-list[hidden] { display: none; }
+    .cal-entry { display: grid; gap: 3px; width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); text-align: left; font-size: 12px; }
+    .cal-entry span { overflow-wrap: anywhere; white-space: pre-wrap; }
+    .cal-dialog-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
+    .cal-dialog-actions .primary { margin-left: auto; }
+    @media (max-width: 1120px) { .side { position: static; max-height: none; overflow: visible; } }
   </style>
 </head>
 <body>
@@ -303,7 +328,7 @@
       </div>
       <div class="folder-body">
         <div class="folder-meta">
-          <h2 id="folder-heading">기본 폴더</h2>
+          <h2 id="folder-heading" title="눌러서 폴더 이름 바꾸기">기본 폴더</h2>
           <div class="folder-meta-right">
             <span id="slot-count" aria-label="사용 중인 슬롯 / 전체 슬롯"></span>
             <form id="slot-size-form" aria-label="슬롯 수 조정" novalidate>
@@ -314,7 +339,7 @@
             </form>
             <button class="button" id="manage-folder" type="button">
               <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M5 15 16.5 3.5a1.4 1.4 0 0 1 2 0l2 2a1.4 1.4 0 0 1 0 2L9 19l-5 1 1-5Z"/></svg>
-              폴더 편집
+              이름 변경·삭제
             </button>
           </div>
         </div>
@@ -335,6 +360,22 @@
       <button class="button" id="sync-action" type="button" hidden>다시 시도</button>
     </div>
     </div>
+    <div class="side">
+    <section class="calendar" aria-labelledby="cal-title">
+      <div class="cal-head">
+        <button class="button" id="cal-prev" type="button" aria-label="이전 달">‹</button>
+        <h2 id="cal-title" aria-live="polite"></h2>
+        <button class="button" id="cal-next" type="button" aria-label="다음 달">›</button>
+        <button class="button" id="cal-today" type="button">오늘</button>
+      </div>
+      <div class="cal-week" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+      <div id="cal-grid"></div>
+      <div class="cal-foot">
+        <label class="check-field"><input id="cal-weekend-red" type="checkbox"> 주말 빨간색</label>
+        <button class="button" id="cal-list-toggle" type="button" aria-expanded="false" aria-controls="cal-list">목록으로 표시</button>
+      </div>
+      <ul id="cal-list" hidden></ul>
+    </section>
     <section class="notes" aria-labelledby="notes-heading">
       <h2 id="notes-heading">메모</h2>
       <form id="note-form" novalidate>
@@ -347,7 +388,31 @@
       </form>
       <ul id="note-list"></ul>
     </section>
+    </div>
   </main>
+
+  <dialog id="day-dialog" aria-labelledby="day-dialog-title">
+    <form id="day-form" novalidate>
+      <div class="dialog-head">
+        <h2 id="day-dialog-title">날짜 메모</h2>
+        <button class="button" type="button" data-close aria-label="날짜 메모 창 닫기">✕</button>
+      </div>
+      <label class="field">메모
+        <textarea id="day-text" rows="5" maxlength="1000" placeholder="이 날짜의 일정이나 메모"></textarea>
+      </label>
+      <label class="field">날짜 숫자 색
+        <select id="day-color">
+          <option value="">기본 (평일 검정, 주말은 설정대로)</option>
+          <option value="black">검정 (평일처럼)</option>
+          <option value="red">빨강 (휴일처럼)</option>
+        </select>
+      </label>
+      <div class="cal-dialog-actions">
+        <button class="button" id="day-delete" type="button">삭제</button>
+        <button class="button primary" type="submit">저장</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="bookmark-dialog" aria-labelledby="bookmark-dialog-title">
     <form id="bookmark-form" novalidate>
@@ -526,7 +591,7 @@
 
   function makeInitialState() {
     const folder = makeFolder("기본 폴더");
-    return { version: DATA_VERSION, title: DEFAULT_SITE_TITLE, activeFolderId: folder.id, folders: [folder], notes: [] };
+    return { version: DATA_VERSION, title: DEFAULT_SITE_TITLE, activeFolderId: folder.id, folders: [folder], notes: [], calendar: { weekendRed: true, days: {} } };
   }
 
   function normalizeUrl(value) {
@@ -543,6 +608,17 @@
     } catch {
       return null;
     }
+  }
+
+  function readCalendar(calendar) {
+    const days = {};
+    for (const [key, day] of Object.entries(calendar?.days ?? {})) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !day) continue;
+      const text = typeof day.text === "string" ? day.text.trim().slice(0, MAX_NOTE_LENGTH) : "";
+      const color = ["black", "red"].includes(day.color) ? day.color : "";
+      if (text || color) days[key] = { ...(text ? { text } : {}), ...(color ? { color } : {}) };
+    }
+    return { weekendRed: calendar?.weekendRed !== false, days };
   }
 
   function readBackup(data) {
@@ -596,7 +672,7 @@
       noteIds.add(note.id);
       return { id: note.id, text: note.text.trim() };
     });
-    return { version: DATA_VERSION, title: title.trim(), activeFolderId, folders, notes };
+    return { version: DATA_VERSION, title: title.trim(), activeFolderId, folders, notes, calendar: readCalendar(data.calendar) };
   }
 
   function toBase64(bytes) {
@@ -1177,13 +1253,115 @@
       : [element("p", "search-empty", query ? "이 폴더에 검색 결과가 없어요." : "슬롯 수를 늘려 북마크를 추가하세요.")]));
   }
 
+  const calGrid = byId("cal-grid");
+  const calList = byId("cal-list");
+  const calListToggle = byId("cal-list-toggle");
+  const calWeekendRed = byId("cal-weekend-red");
+  const dayDialog = byId("day-dialog");
+  const dayText = byId("day-text");
+  const dayColor = byId("day-color");
+  const dayDelete = byId("day-delete");
+  const calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  let editingDay = "";
+
+  function dayKey(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  }
+
+  function isRed(date, day) {
+    if (day?.color) return day.color === "red";
+    return state.calendar.weekendRed && (date.getDay() === 0 || date.getDay() === 6);
+  }
+
+  function dayLabel(date) {
+    return `${date.getMonth() + 1}월 ${date.getDate()}일 (${"일월화수목금토"[date.getDay()]})`;
+  }
+
+  function openDay(date) {
+    editingDay = dayKey(date);
+    const day = state.calendar.days[editingDay];
+    byId("day-dialog-title").textContent = `${date.getFullYear()}년 ${dayLabel(date)}`;
+    dayText.value = day?.text || "";
+    dayColor.value = day?.color || "";
+    dayDelete.hidden = !day;
+    dayDialog.showModal();
+    dayText.focus();
+  }
+
+  function saveDay(text, color) {
+    if (text || color) state.calendar.days[editingDay] = { ...(text ? { text } : {}), ...(color ? { color } : {}) };
+    else delete state.calendar.days[editingDay];
+    dayDialog.close();
+    persist();
+    calGrid.querySelector(`[data-date="${editingDay}"]`)?.focus();
+  }
+
+  function renderCalendar() {
+    const year = calMonth.getFullYear();
+    const month = calMonth.getMonth();
+    const today = dayKey(new Date());
+    const dates = Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => new Date(year, month, i + 1));
+    byId("cal-title").textContent = `${year}년 ${month + 1}월`;
+    calWeekendRed.checked = state.calendar.weekendRed;
+    const blanks = Array.from({ length: calMonth.getDay() }, () => element("span"));
+    calGrid.replaceChildren(...blanks, ...dates.map((date) => {
+      const key = dayKey(date);
+      const day = state.calendar.days[key];
+      const cell = button("cal-day", dayLabel(date), () => openDay(date));
+      cell.textContent = String(date.getDate());
+      cell.dataset.date = key;
+      if (isRed(date, day)) cell.classList.add("is-red");
+      if (day?.text) cell.classList.add("has-memo");
+      if (key === today) cell.classList.add("is-today");
+      cell.title = day?.text || "";
+      cell.setAttribute("aria-label", `${dayLabel(date)}${day?.text ? ", 메모 있음" : ""}`);
+      return cell;
+    }));
+    const items = dates.filter((date) => state.calendar.days[dayKey(date)]?.text).map((date) => {
+      const day = state.calendar.days[dayKey(date)];
+      const entry = button("cal-entry", dayLabel(date), () => openDay(date));
+      entry.removeAttribute("aria-label");
+      entry.title = "눌러서 수정";
+      entry.append(element("strong", isRed(date, day) ? "is-red" : "", dayLabel(date)), element("span", "", day.text));
+      const item = element("li");
+      item.append(entry);
+      return item;
+    });
+    calList.replaceChildren(...(items.length ? items : [element("li", "notes-empty", "이 달에는 메모가 없어요.")]));
+  }
+
+  function moveMonth(step) {
+    if (step) calMonth.setMonth(calMonth.getMonth() + step);
+    else calMonth.setFullYear(new Date().getFullYear(), new Date().getMonth(), 1);
+    renderCalendar();
+  }
+  byId("cal-prev").addEventListener("click", () => moveMonth(-1));
+  byId("cal-next").addEventListener("click", () => moveMonth(1));
+  byId("cal-today").addEventListener("click", () => moveMonth(0));
+  calListToggle.addEventListener("click", () => {
+    calList.hidden = !calList.hidden;
+    calListToggle.textContent = calList.hidden ? "목록으로 표시" : "목록 닫기";
+    calListToggle.setAttribute("aria-expanded", String(!calList.hidden));
+  });
+  calWeekendRed.addEventListener("change", () => {
+    state.calendar.weekendRed = calWeekendRed.checked;
+    persist();
+  });
+  byId("day-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveDay(dayText.value.trim(), dayColor.value);
+  });
+  dayDelete.addEventListener("click", () => saveDay("", ""));
+
   function render() {
     siteTitle.textContent = state.title;
+    siteTitleEdit.title = `${state.title}\n(눌러서 제목 수정)`;
     if (!bookmarkApp.hidden) document.title = state.title;
     renderFolders();
     renderFavorites();
     renderGrid();
     renderNotes();
+    renderCalendar();
     renderSyncStatus();
   }
 
@@ -1506,6 +1684,12 @@
     persist();
   });
   byId("manage-folder").addEventListener("click", () => openFolder(activeFolder()));
+  folderHeading.addEventListener("click", () => openFolder(activeFolder()));
+  folderTabs.addEventListener("dblclick", (event) => {
+    const id = event.target.closest(".folder-tab")?.dataset.folderId;
+    const folder = state.folders.find((candidate) => candidate.id === id);
+    if (folder) openFolder(folder);
+  });
   byId("export-data").addEventListener("click", exportData);
   byId("import-data").addEventListener("click", () => importFile.click());
   importFile.addEventListener("change", importData);
@@ -1757,13 +1941,13 @@
   });
 
   async function refreshServer() {
-    if (!sessionToken || dirty || saving || loading || drag || bookmarkDialog.open || folderDialog.open || siteTitleDialog.open ||
+    if (!sessionToken || dirty || saving || loading || drag || bookmarkDialog.open || folderDialog.open || siteTitleDialog.open || dayDialog.open ||
         editingNoteId || noteInput.value.trim()) return;
     const sequence = writeCount;
     loading = true;
     try {
       const updated = await request("load");
-      if (writeCount !== sequence || dirty || !sessionToken || drag || bookmarkDialog.open || folderDialog.open || siteTitleDialog.open ||
+      if (writeCount !== sequence || dirty || !sessionToken || drag || bookmarkDialog.open || folderDialog.open || siteTitleDialog.open || dayDialog.open ||
           editingNoteId || noteInput.value.trim()) return;
       if (updated.data && updated.revision !== revision && !oldRevisions.has(updated.revision)) {
         const incoming = readBackup(updated.data);
@@ -1801,7 +1985,7 @@
     event.returnValue = true;
   });
 
-  for (const dialog of [bookmarkDialog, folderDialog, siteTitleDialog]) {
+  for (const dialog of [bookmarkDialog, folderDialog, siteTitleDialog, dayDialog]) {
     for (const close of dialog.querySelectorAll("[data-close]")) {
       close.addEventListener("click", () => dialog.close());
     }
