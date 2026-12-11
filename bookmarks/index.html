@@ -204,6 +204,8 @@
     .slot-link { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
     .drag-hint { margin: 8px 0 0; color: var(--muted); font-size: 11px; text-align: center; }
     .drag-ghost { position: fixed; z-index: 1000; transform: translate(-50%, -130%); max-width: 180px; padding: 8px 12px; overflow: hidden; border: 2px solid var(--brand); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 22px #2e1b5a33; }
+    .field textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; font-weight: 450; resize: vertical; }
+    .slot-memo { color: var(--brand-dark); }
   </style>
 </head>
 <body>
@@ -355,6 +357,9 @@
       <label class="field" id="bookmark-folder-field" hidden>이동할 폴더
         <select id="bookmark-folder"></select>
       </label>
+      <label class="field">메모
+        <textarea id="bookmark-memo" rows="3" maxlength="500" placeholder="이 북마크에 대한 메모 (선택)"></textarea>
+      </label>
       <label class="check-field"><input id="bookmark-favorite" type="checkbox"> 자주 쓰는 북마크에 표시</label>
       <p class="error" id="bookmark-error" role="alert"></p>
       <div class="dialog-actions">
@@ -420,6 +425,7 @@
   const DEFAULT_SITE_TITLE = "북마크 서랍";
   const MAX_SITE_TITLE_LENGTH = 80;
   const MAX_NOTE_LENGTH = 1000;
+  const MAX_BOOKMARK_MEMO = 500;
   const MAX_BACKUP_SIZE = 10 * 1024 * 1024;
   const MAX_SERVER_BODY_SIZE = 768 * 1024;
   const API_ROOT = "https://api.github.com";
@@ -468,6 +474,7 @@
   const bookmarkForm = byId("bookmark-form");
   const bookmarkTitle = byId("bookmark-title");
   const bookmarkUrl = byId("bookmark-url");
+  const bookmarkMemo = byId("bookmark-memo");
   const bookmarkFolder = byId("bookmark-folder");
   const bookmarkFolderField = byId("bookmark-folder-field");
   const bookmarkFavorite = byId("bookmark-favorite");
@@ -564,7 +571,8 @@
           id: typeof bookmark.id === "string" && bookmark.id ? bookmark.id : makeId(),
           title: bookmark.title.trim(),
           url: url.href,
-          favorite: bookmark.favorite === true
+          favorite: bookmark.favorite === true,
+          ...(typeof bookmark.memo === "string" && bookmark.memo.trim() ? { memo: bookmark.memo.trim().slice(0, MAX_BOOKMARK_MEMO) } : {})
         };
       }
       return { id: folder.id, name: folder.name.trim(), slotCount: slotLimit, slots };
@@ -809,7 +817,7 @@
     anchor.href = bookmark.url;
     anchor.target = "_blank";
     anchor.rel = "noopener noreferrer";
-    anchor.title = bookmark.title;
+    anchor.title = bookmark.memo ? `${bookmark.title}\n\n${bookmark.memo}` : bookmark.title;
     return anchor;
   }
 
@@ -1020,7 +1028,7 @@
         stopDrag();
         drag = { kind: "slot", folderId, index, bookmarkId, source: slot, target: null };
         slot.classList.add("is-dragging");
-        ghost = element("div", "drag-ghost", anchor.title);
+        ghost = element("div", "drag-ghost", anchor.querySelector(".slot-title").textContent);
         document.body.append(ghost);
         place(start);
         navigator.vibrate?.(30);
@@ -1111,7 +1119,7 @@
     anchor.draggable = false;
     if (canReorder) makeSlotDraggable(anchor, slot, folder.id, index, bookmark.id);
     const labels = element("span", "slot-text");
-    labels.append(element("span", "slot-title", bookmark.title), element("span", "slot-domain", domain));
+    labels.append(element("span", "slot-title", bookmark.title), element("span", bookmark.memo ? "slot-domain slot-memo" : "slot-domain", bookmark.memo ? `📝 ${bookmark.memo}` : domain));
     anchor.append(initial("slot-icon", bookmark.title, domain), labels);
     const actions = element("div", "slot-actions");
     const starLabel = `${bookmark.title} 바로가기 고정`;
@@ -1134,7 +1142,7 @@
     const query = search?.value.trim().toLocaleLowerCase() || "";
     const bookmarks = Object.entries(folder.slots);
     const matches = query ? bookmarks
-      .filter(([, bookmark]) => `${bookmark.title} ${bookmark.url}`.toLocaleLowerCase().includes(query))
+      .filter(([, bookmark]) => `${bookmark.title} ${bookmark.url} ${bookmark.memo || ""}`.toLocaleLowerCase().includes(query))
       .map(([index]) => Number(index))
       .sort((a, b) => a - b) : null;
     const total = matches?.length ?? folder.slotCount;
@@ -1274,6 +1282,7 @@
     bookmarkDialogTitle.textContent = bookmark ? "북마크 편집" : "북마크 추가";
     bookmarkTitle.value = bookmark?.title || "";
     bookmarkUrl.value = bookmark?.url || "";
+    bookmarkMemo.value = bookmark?.memo || "";
     bookmarkFolder.replaceChildren(...state.folders.map((candidate) => new Option(candidate.name, candidate.id)));
     bookmarkFolder.value = folder.id;
     bookmarkFolderField.hidden = !bookmark || state.folders.length < 2;
@@ -1345,7 +1354,8 @@
       id: previous?.id || makeId(),
       title: bookmarkTitle.value.trim() || url.hostname,
       url: url.href,
-      favorite: bookmarkFavorite.checked
+      favorite: bookmarkFavorite.checked,
+      ...(bookmarkMemo.value.trim() ? { memo: bookmarkMemo.value.trim() } : {})
     };
     if (moving) {
       delete folder.slots[index];
