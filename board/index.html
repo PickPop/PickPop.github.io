@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>PickPop 관제판</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e0f17);--ink:light-dark(#16141a,#ecebf3);--mute:light-dark(#6b6872,#9c9aab);
+--line:light-dark(#e3e2ea,#272a3a);--soft:light-dark(#f5f5f9,#171a28);--blue:light-dark(#1d2bd8,#8790ff);
+--sch:light-dark(#e6e8fd,#1f2456);--schT:light-dark(#1d2bd8,#9aa2ff);
+--up:light-dark(#fff0d6,#3b2b10);--upT:light-dark(#a85800,#ffb648);
+--ok:light-dark(#dff3e7,#12321f);--okT:light-dark(#117a3d,#62d690);
+--bad:light-dark(#fde4e4,#3e1719);--badT:light-dark(#c3242a,#ff8084);
+--no:light-dark(#f1f0f4,#1c1e2c);--noT:light-dark(#8b8895,#76748a);
+--skip:light-dark(#fafafa,#121420);--skipT:light-dark(#b9b7c0,#4d4b5c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-left)) 80px max(14px,env(safe-area-inset-right))}
+h1{font-size:28px;font-weight:900;margin:0;letter-spacing:-.02em}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:14px}
+.sub,.hint{color:var(--mute);font-size:13px;margin:2px 0 0}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px;white-space:nowrap}
+.btn:hover{border-color:var(--blue)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.sm{min-height:32px;padding:4px 10px;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:16px;margin:0 0 8px;font-weight:800}
+input[type=text],input[type=search],input[type=datetime-local],select,textarea{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);min-height:40px;font-size:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.tile{border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;background:var(--bg);text-align:left}
+.tile.on{outline:2px solid var(--blue)}
+.tile .h{display:flex;align-items:center;gap:6px;font-weight:800}
+.tile .n{font-size:13px;color:var(--mute);margin-top:4px}
+.tile .n b{font-size:18px;color:var(--ink)}
+.tile.hot{border-color:var(--upT);background:var(--up)}
+.pf{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;font-size:11px;font-weight:900;color:#fff;flex:none}
+.p-yt{background:#e02424}.p-ig{background:#c1358a}.p-th{background:#000}.p-tt{background:#2a2a2a;box-shadow:inset 2px 0 #25f4ee,inset -2px 0 #fe2c55}.p-nc{background:#03c75a}.p-bl{background:#1e8a4c}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+.s-none{background:var(--no);color:var(--noT)}.s-sched{background:var(--sch);color:var(--schT)}.s-up{background:var(--up);color:var(--upT)}
+.s-done{background:var(--ok);color:var(--okT)}.s-fail{background:var(--bad);color:var(--badT)}.s-skip{background:var(--skip);color:var(--skipT);text-decoration:line-through}
+.scroll{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:75vh}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+th{position:sticky;top:0;z-index:2;background:var(--soft);text-align:left;font-size:12px;color:var(--mute);padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:4px;border-bottom:1px solid var(--line);vertical-align:middle;background:var(--bg)}
+th:first-child,td:first-child{position:sticky;left:0;z-index:1}
+th:first-child{z-index:3}
+td.v{min-width:150px;max-width:240px;cursor:pointer}
+td.v .no{font-weight:900;font-variant-numeric:tabular-nums}
+td.v .nm{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;min-width:78px;min-height:44px;border:0;border-radius:7px;padding:3px 7px;cursor:pointer;text-align:left;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cell b{font-size:12px;white-space:nowrap}
+.cell span{font-size:11px;opacity:.85;white-space:nowrap;font-variant-numeric:tabular-nums}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:10;display:flex;justify-content:flex-end}
+.ov[hidden]{display:none}
+.panel{width:min(440px,100%);height:100%;background:var(--bg);overflow-y:auto;padding:18px max(18px,env(safe-area-inset-right)) 40px 18px;box-shadow:-8px 0 24px rgba(0,0,0,.15)}
+.panel h3{margin:0;font-size:20px;font-weight:900}
+.panel label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
+.panel label input,.panel label select,.panel label textarea{display:block;width:100%;margin-top:3px;color:var(--ink)}
+.pbox{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:10px}
+.pbox .h{display:flex;align-items:center;gap:8px;font-weight:800}
+.stbtns{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.stbtns button{border:1px solid transparent;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;cursor:pointer;min-height:34px}
+.stbtns button.on{border-color:currentColor;box-shadow:0 0 0 1px currentColor}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:20;font-size:14px;max-width:90vw}
+.toast[hidden]{display:none}
+details summary{cursor:pointer;font-weight:800}
+a{color:var(--blue)}
+@media (max-width:640px){h1{font-size:22px}.tiles{grid-template-columns:repeat(3,1fr)}.tile{padding:8px}.tile .n{font-size:12px}.cell{min-width:64px}td.v{min-width:110px;max-width:130px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>PickPop 관제판</h1>
+      <p class="sub">영상 번호별로 6개 플랫폼에 올렸는지 한눈에 · <a href="../">상품 링크 모음</a></p>
+    </div>
+    <div class="row">
+      <span class="hint" id="saved">불러오는 중…</span>
+      <button class="btn" id="bExport">내보내기(백업 저장)</button>
+      <button class="btn" id="bImport">불러오기</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2>➕ 영상 번호 추가</h2>
+    <div class="row">
+      <input type="text" id="addNo" inputmode="numeric" placeholder="예: 449 또는 449-488" style="width:200px">
+      <input type="text" id="addName" placeholder="상품 이름 (비우면 링크모음에서 자동)" style="flex:1;min-width:180px">
+      <input type="text" id="addBatch" placeholder="묶음 (예: 17탄)" style="width:130px">
+      <button class="btn pri" id="bAdd">추가</button>
+    </div>
+    <p class="hint">여러 개는 <b>449-488</b>처럼 붙임표(-)로 이어 쓰거나 <b>449,452,460</b>처럼 쉼표로 적어요. 링크모음에 있는 번호면 상품 이름과 링크가 저절로 채워져요.</p>
+  </div>
+
+  <div class="row" style="margin-bottom:6px">
+    <input type="search" id="q" placeholder="번호나 상품 이름 검색" style="flex:1;min-width:160px">
+    <select id="fBatch"><option value="">모든 묶음</option></select>
+    <select id="fView">
+      <option value="all">전체 보기</option>
+      <option value="todo">할 일 있는 것만 (노랑·빨강)</option>
+      <option value="notdone">아직 완료 안 된 것</option>
+    </select>
+    <button class="btn" id="bBulk">여러 개 한꺼번에 바꾸기</button>
+  </div>
+  <div class="legend" id="legend"></div>
+  <p class="hint" style="margin:-4px 0 8px">칸을 <b>한 번 누르면</b> 상태가 다음 단계로 바뀌어요 (미정 → 예약 → 올림 → 완료 → 미정). 시간·주소·메모를 적거나 ‘안 올림’·‘문제’로 바꾸려면 칸을 <b>길게 누르거나</b> 왼쪽 번호를 누르세요.</p>
+
+  <div class="scroll"><table>
+    <thead><tr id="head"></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+
+  <details class="card" style="margin-top:16px">
+    <summary>사용 방법 · 다른 기기와 맞추기</summary>
+    <ol class="hint" style="font-size:14px;line-height:1.7">
+      <li>바꾼 내용은 <b>지금 이 브라우저에 자동 저장</b>돼요. 껐다 켜도 남아 있어요.</li>
+      <li>다만 휴대폰과 PC는 저장 공간이 따로예요. 다른 기기에서도 똑같이 보려면 <b>내보내기</b>로 받은 파일을 그 기기에서 <b>불러오기</b> 하세요.</li>
+      <li>모든 기기에서 같은 자료로 시작하고 싶으면, 내보낸 파일 이름을 <b>data.json</b>으로 바꿔 <a href="https://github.com/PickPop/PickPop.github.io/upload/main/board" target="_blank" rel="noopener">깃허브 board 폴더에 올리기</a> 하세요. 1~2분 뒤 아래 버튼으로 받을 수 있어요.</li>
+      <li>내보내기 파일은 백업 역할도 해요. 가끔 한 번씩 받아 두세요.</li>
+    </ol>
+    <div class="row">
+      <button class="btn" id="bRemote">깃허브에 올린 data.json 받아오기</button>
+      <button class="btn" id="bClear" style="color:var(--badT)">이 브라우저 자료 모두 지우기</button>
+    </div>
+  </details>
+</div>
+
+<div class="ov" id="ov" hidden><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+"use strict";
+const PF=[["yt","유튜브","YT"],["ig","인스타","IG"],["th","스레드","@"],["tt","틱톡","TT"],["nc","클립","N"],["bl","블로그","B"]];
+const ST={none:"미정",sched:"예약",up:"올림",done:"완료",fail:"문제",skip:"안 올림"};
+const ST_HELP={none:"아직 안 정함",sched:"예약해 둠",up:"올라감 · 댓글/링크 아직",done:"올라감 + 댓글·링크까지 끝",fail:"오류·막힘",skip:"이 플랫폼엔 안 올림"};
+const CYCLE=["none","sched","up","done"];
+const KEY="pickpop-board-v1";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let DB={videos:[],updated:""};
+let LINKS=new Map();
+let pfFilter="";
+
+/* ---------- 저장 ---------- */
+function save(msg){DB.updated=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast("저장 공간이 부족해요. 내보내기로 백업해 주세요.")}
+  showSaved();if(msg)toast(msg)}
+function showSaved(){const d=DB.updated?new Date(DB.updated):null;
+  $("#saved").textContent=`영상 ${DB.videos.length}개 · `+(d?`자동 저장됨 ${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`:"아직 저장한 내용 없음")}
+function load(){try{const s=localStorage.getItem(KEY);if(s){const d=JSON.parse(s);if(Array.isArray(d.videos)){DB=d;return true}}}catch(e){}return false}
+function toast(t){const el=$("#toast");el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2600)}
+
+/* ---------- 상태 계산 ---------- */
+function P(v,k){return (v.p&&v.p[k])||{st:"none"}}
+// 예약인데 시간이 지났으면 '올림(댓글 필요)'로 보여 줌
+function shown(v,k){const p=P(v,k);let s=p.st||"none";
+  if(s==="sched"&&p.at&&new Date(p.at)<=new Date())s="up";return s}
+function fmt(at){if(!at)return"";const d=new Date(at);if(isNaN(d))return"";return`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`}
+function label(v,k){const p=P(v,k),s=shown(v,k);
+  if(s==="up"&&(p.st==="sched"))return"댓글 필요";
+  if(s==="up")return"댓글 필요";return ST[s]}
+
+/* ---------- 화면 ---------- */
+function tiles(){
+  $("#tiles").innerHTML=PF.map(([k,name,ab])=>{const c={none:0,sched:0,up:0,done:0,fail:0,skip:0};
+    DB.videos.forEach(v=>c[shown(v,k)]++);const hot=c.up+c.fail;
+    return`<button class="tile ${hot?"hot":""} ${pfFilter===k?"on":""}" data-pf="${k}"><div class="h"><i class="pf p-${k}">${ab}</i>${name}</div>
+    <div class="n">완료 <b>${c.done}</b> · 예약 ${c.sched}</div><div class="n">${hot?`할 일 <b style="color:var(--upT)">${hot}</b>`:"할 일 없음"} · 미정 ${c.none}</div></button>`}).join("");
+}
+function legend(){$("#legend").innerHTML=["none","sched","up","done","fail","skip"].map(s=>`<span class="chip s-${s}" title="${ST_HELP[s]}">${s==="up"?"올림(댓글 필요)":ST[s]}<small style="font-weight:400;opacity:.8">· ${ST_HELP[s]}</small></span>`).join("")}
+function head(){$("#head").innerHTML=`<th>번호 · 상품</th>`+PF.map(([k,n,ab])=>`<th><i class="pf p-${k}" style="width:20px;height:20px;font-size:10px;vertical-align:-5px">${ab}</i> ${n}</th>`).join("")}
+function batches(){const sel=$("#fBatch"),cur=sel.value;const bs=[...new Set(DB.videos.map(v=>v.batch).filter(Boolean))];
+  sel.innerHTML=`<option value="">모든 묶음</option>`+bs.map(b=>`<option ${b===cur?"selected":""}>${esc(b)}</option>`).join("")}
+function visible(){const q=$("#q").value.trim().toLowerCase(),b=$("#fBatch").value,view=$("#fView").value;
+  const keys=pfFilter?[pfFilter]:PF.map(x=>x[0]);
+  return DB.videos.filter(v=>{
+    if(b&&v.batch!==b)return false;
+    if(q&&!(String(v.n)===q||String(v.n).startsWith(q)||(v.name||"").toLowerCase().includes(q)))return false;
+    if(view==="todo"&&!keys.some(k=>["up","fail"].includes(shown(v,k))))return false;
+    if(view==="notdone"&&!keys.some(k=>!["done","skip"].includes(shown(v,k))))return false;
+    if(pfFilter&&view==="all")return true;
+    return true}).sort((a,b)=>a.n-b.n)}
+function rows(){const list=visible();
+  $("#rows").innerHTML=list.length?list.map(v=>`<tr><td class="v" data-n="${v.n}"><span class="no">${v.n}</span>${v.batch?` <small style="color:var(--mute)">${esc(v.batch)}</small>`:""}<span class="nm">${esc(v.name||"(이름 없음)")}</span></td>`+
+    PF.map(([k])=>{const s=shown(v,k),p=P(v,k);return`<td><button class="cell s-${s}" data-n="${v.n}" data-k="${k}"><b>${label(v,k)}</b><span>${esc(fmt(p.at))||"&nbsp;"}</span></button></td>`}).join("")+`</tr>`).join("")
+    :`<tr><td colspan="7" class="empty">${DB.videos.length?"조건에 맞는 영상이 없어요.":"아직 영상이 없어요. 위 ‘영상 번호 추가’에 번호를 넣어 시작하세요."}</td></tr>`}
+function render(){tiles();batches();rows();showSaved()}
+
+/* ---------- 칸 누르기: 짧게=다음 상태, 길게=자세히 ---------- */
+let press=null;
+$("#rows").addEventListener("pointerdown",e=>{const c=e.target.closest(".cell");if(!c)return;
+  press={c,long:false,t:setTimeout(()=>{press.long=true;openEd(+c.dataset.n,c.dataset.k)},550)}});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>$("#rows").addEventListener(ev,()=>{if(press)clearTimeout(press.t)}));
+$("#rows").addEventListener("contextmenu",e=>{if(e.target.closest(".cell"))e.preventDefault()});
+$("#rows").addEventListener("click",e=>{
+  const c=e.target.closest(".cell");
+  if(c){if(press&&press.long){press=null;return}press=null;
+    const v=find(+c.dataset.n),k=c.dataset.k;v.p=v.p||{};const p=v.p[k]=v.p[k]||{st:"none"};
+    const cur=shown(v,k);let i=CYCLE.indexOf(cur);const next=CYCLE[(i+1)%CYCLE.length];
+    p.st=next; if(next==="up"&&!p.at)p.at=nowLocal();
+    save();render();return}
+  const td=e.target.closest("td.v");if(td)openEd(+td.dataset.n)});
+$("#tiles").addEventListener("click",e=>{const t=e.target.closest("[data-pf]");if(!t)return;pfFilter=pfFilter===t.dataset.pf?"":t.dataset.pf;
+  if(pfFilter&&$("#fView").value==="all")$("#fView").value="notdone";render();toast(pfFilter?`${PF.find(x=>x[0]===pfFilter)[1]} 기준으로 걸렀어요. 한 번 더 누르면 풀려요.`:"거르기를 풀었어요")});
+$("#q").oninput=rows;$("#fBatch").onchange=rows;$("#fView").onchange=()=>{if($("#fView").value==="all")pfFilter="";render()};
+
+function find(n){return DB.videos.find(v=>v.n===n)}
+function nowLocal(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
+
+/* ---------- 자세히 편집 ---------- */
+function openEd(n,focusK){const v=find(n);if(!v)return;v.p=v.p||{};
+  const link=/^https?:\/\//.test(v.link||"")?v.link:"";
+  $("#panel").innerHTML=`<div class="row" style="justify-content:space-between"><h3>${v.n}번</h3><button class="btn sm" data-x>닫기</button></div>
+   <label>상품 이름<input type="text" id="e-name" value="${esc(v.name)}"></label>
+   <div class="row"><label style="flex:1">묶음<input type="text" id="e-batch" value="${esc(v.batch)}" placeholder="예: 17탄"></label>
+   <label style="flex:1">쇼핑몰<input type="text" id="e-shop" value="${esc(v.shop)}" placeholder="알리/쿠팡/네이버"></label></div>
+   <label>상품 링크<input type="text" id="e-link" value="${esc(v.link)}" placeholder="https://"></label>
+   ${link?`<p class="hint"><a href="${esc(link)}" target="_blank" rel="noopener">링크 열어 보기 ↗</a></p>`:""}
+   ${PF.map(([k,name,ab])=>{const p=v.p[k]||{st:"none"};const u=/^https?:\/\//.test(p.url||"")?p.url:"";return`<div class="pbox" id="box-${k}" ${k===focusK?'style="border-color:var(--blue);border-width:2px"':""}>
+     <div class="h"><i class="pf p-${k}">${ab}</i>${name}</div>
+     <div class="stbtns" data-k="${k}">${Object.keys(ST).map(s=>`<button type="button" class="s-${s} ${(p.st||"none")===s?"on":""}" data-s="${s}">${ST[s]}</button>`).join("")}</div>
+     <label>예약·공개 시간<input type="datetime-local" id="at-${k}" value="${esc(p.at||"")}"></label>
+     <label>영상 주소 (있으면)<input type="text" id="url-${k}" value="${esc(p.url||"")}" placeholder="https://">${u?`<a href="${esc(u)}" target="_blank" rel="noopener" style="font-size:13px">열기 ↗</a>`:""}</label>
+     <label>메모<input type="text" id="memo-${k}" value="${esc(p.memo||"")}" placeholder="예: 댓글 고정함, 링크 3번"></label></div>`}).join("")}
+   <label>전체 메모<textarea id="e-memo" rows="2">${esc(v.memo||"")}</textarea></label>
+   <div class="row" style="margin-top:14px"><button class="btn pri" id="e-save">저장</button><button class="btn" data-x>취소</button>
+   <button class="btn" id="e-del" style="margin-left:auto;color:var(--badT)">이 번호 삭제</button></div>`;
+  $("#ov").hidden=false;
+  if(focusK)setTimeout(()=>$("#box-"+focusK)?.scrollIntoView({block:"center"}),50);
+  $("#panel").querySelectorAll(".stbtns").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(!b)return;g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))}));
+  $("#panel").querySelectorAll("[data-x]").forEach(b=>b.onclick=closeEd);
+  $("#e-save").onclick=()=>{v.name=$("#e-name").value.trim();v.batch=$("#e-batch").value.trim();v.shop=$("#e-shop").value.trim();v.link=$("#e-link").value.trim();v.memo=$("#e-memo").value;
+    PF.forEach(([k])=>{const on=$(`.stbtns[data-k="${k}"] .on`);const o={st:on?on.dataset.s:"none"};
+      const at=$("#at-"+k).value,url=$("#url-"+k).value.trim(),memo=$("#memo-"+k).value.trim();if(at)o.at=at;if(url)o.url=url;if(memo)o.memo=memo;v.p[k]=o});
+    save(`${v.n}번 저장했어요`);closeEd();render()};
+  $("#e-del").onclick=()=>{if(!confirm(`${v.n}번을 관제판에서 지울까요?`))return;DB.videos=DB.videos.filter(x=>x!==v);save(`${v.n}번을 지웠어요`);closeEd();render()};
+}
+function closeEd(){$("#ov").hidden=true}
+$("#ov").addEventListener("click",e=>{if(e.target.id==="ov")closeEd()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeEd()});
+
+/* ---------- 여러 개 한꺼번에 ---------- */
+$("#bBulk").onclick=()=>{
+  $("#panel").innerHTML=`<div class="row" style="justify-content:space-between"><h3>여러 개 한꺼번에 바꾸기</h3><button class="btn sm" data-x>닫기</button></div>
+   <label>번호 범위<input type="text" id="b-no" placeholder="예: 449-488 또는 449,450,455"></label>
+   <label>플랫폼<select id="b-pf">${PF.map(([k,n])=>`<option value="${k}">${n}</option>`).join("")}</select></label>
+   <label>바꿀 상태<select id="b-st">${Object.keys(ST).map(s=>`<option value="${s}">${ST[s]} — ${ST_HELP[s]}</option>`).join("")}</select></label>
+   <label>첫 영상 시간 (선택)<input type="datetime-local" id="b-at"></label>
+   <label>간격 (분, 선택 · 예: 30이면 30분씩 늘어남)<input type="text" id="b-gap" inputmode="numeric" placeholder="비우면 모두 같은 시간"></label>
+   <p class="hint">시간을 비우면 기존 시간은 그대로 둬요.</p>
+   <div class="row" style="margin-top:12px"><button class="btn pri" id="b-go">적용</button><button class="btn" data-x>취소</button></div>`;
+  $("#ov").hidden=false;$("#panel").querySelectorAll("[data-x]").forEach(b=>b.onclick=closeEd);
+  $("#b-go").onclick=()=>{const nums=parseNums($("#b-no").value);if(!nums.length)return toast("번호를 적어 주세요");
+    const k=$("#b-pf").value,st=$("#b-st").value,at=$("#b-at").value,gap=parseInt($("#b-gap").value)||0;let i=0,miss=0;
+    nums.forEach(n=>{const v=find(n);if(!v){miss++;return}v.p=v.p||{};const p=v.p[k]=v.p[k]||{};p.st=st;
+      if(at){const d=new Date(at);d.setMinutes(d.getMinutes()+gap*i-d.getTimezoneOffset());p.at=d.toISOString().slice(0,16)}i++});
+    save(`${i}개 바꿨어요`+(miss?` (없는 번호 ${miss}개는 건너뜀)`:""));closeEd();render()};
+};
+
+/* ---------- 번호 추가 ---------- */
+function parseNums(s){const out=new Set();String(s).split(/[,\s]+/).forEach(part=>{const m=part.match(/^(\d+)\s*[-~]\s*(\d+)$/);
+  if(m){let a=+m[1],b=+m[2];if(a>b)[a,b]=[b,a];if(b-a>1000)return;for(let i=a;i<=b;i++)out.add(i)}else if(/^\d+$/.test(part))out.add(+part)});return[...out].sort((a,b)=>a-b)}
+$("#bAdd").onclick=addNums;$("#addNo").addEventListener("keydown",e=>{if(e.key==="Enter")addNums()});
+function addNums(){const nums=parseNums($("#addNo").value);if(!nums.length)return toast("번호를 적어 주세요. 예: 449 또는 449-488");
+  const name=$("#addName").value.trim(),batch=$("#addBatch").value.trim();let add=0,skip=0;
+  nums.forEach(n=>{if(find(n)){skip++;return}const L=LINKS.get(n);
+    DB.videos.push({n,name:name||(L?L[1]:""),shop:L?L[3]:"",link:L?L[4]:"",batch,memo:"",p:{}});add++});
+  $("#addNo").value="";$("#addName").value="";
+  save(`${add}개 추가했어요`+(skip?` (이미 있는 번호 ${skip}개는 건너뜀)`:""));render()}
+
+/* ---------- 내보내기 / 불러오기 ---------- */
+$("#bExport").onclick=()=>{const d=new Date();const name=`pickpop_board_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}_${String(d.getHours()).padStart(2,"0")}${String(d.getMinutes()).padStart(2,"0")}.json`;
+  const blob=new Blob([JSON.stringify(DB,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  toast("파일을 내려받았어요: "+name)};
+$("#bImport").onclick=()=>$("#file").click();
+$("#file").onchange=async()=>{const f=$("#file").files[0];if(!f)return;try{const d=JSON.parse(await f.text());useData(d,"파일")}catch(e){toast("이 파일은 읽을 수 없어요")}$("#file").value=""};
+function useData(d,from){if(!d||!Array.isArray(d.videos))return toast("관제판 자료 형식이 아니에요");
+  if(DB.videos.length&&!confirm(`${from} 자료(영상 ${d.videos.length}개)로 바꿀까요? 지금 화면의 자료(${DB.videos.length}개)는 사라져요. 걱정되면 먼저 ‘내보내기’로 백업하세요.`))return;
+  DB={videos:d.videos,updated:d.updated||""};save(`${from}에서 ${d.videos.length}개 불러왔어요`);render()}
+$("#bRemote").onclick=async()=>{try{const r=await fetch("data.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;useData(await r.json(),"깃허브")}catch(e){toast("깃허브에서 data.json을 찾지 못했어요")}};
+$("#bClear").onclick=()=>{if(!confirm("이 브라우저에 저장된 관제판 자료를 모두 지울까요? (내보내기 파일이 없으면 되살릴 수 없어요)"))return;localStorage.removeItem(KEY);DB={videos:[],updated:""};render();toast("지웠어요")};
+
+/* ---------- 시작 ---------- */
+legend();head();
+const had=load();render();
+// 링크모음(../index.html)에서 번호별 상품 이름·링크 읽기
+fetch("../index.html",{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/const D=(\[\[[\s\S]*?\]\]);/);if(!m)return;JSON.parse(m[1]).forEach(r=>LINKS.set(+r[0],r))}).catch(()=>{});
+// 처음 여는 기기면 깃허브의 data.json으로 시작
+if(!had)fetch("data.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.videos)&&d.videos.length){DB=d;try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}render()}}).catch(()=>{});
+setInterval(()=>{if($("#ov").hidden)render()},60000);
+</script>
+</body>
+</html>
