@@ -55,6 +55,8 @@ td.v .nm{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overf
 .cell{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;min-width:78px;min-height:44px;border:0;border-radius:7px;padding:3px 7px;cursor:pointer;text-align:left;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .cell b{font-size:12px;white-space:nowrap}
 .cell span{font-size:11px;opacity:.85;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cmb{border:1px solid var(--line);background:var(--soft);border-radius:7px;padding:0 5px;cursor:pointer;opacity:.35;font-size:14px}
+.cmb.on{opacity:1;background:var(--ok);border-color:var(--okT)}
 .empty{padding:28px;text-align:center;color:var(--mute)}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:10;display:flex;justify-content:flex-end}
 .ov[hidden]{display:none}
@@ -113,7 +115,7 @@ a{color:var(--blue)}
     <button class="btn" id="bBulk">여러 개 한꺼번에 바꾸기</button>
   </div>
   <div class="legend" id="legend"></div>
-  <p class="hint" style="margin:-4px 0 8px">칸을 <b>한 번 누르면</b> 상태가 다음 단계로 바뀌어요 (미정 → 예약 → 올림 → 완료 → 미정). 시간·주소·메모를 적거나 ‘안 올림’·‘문제’로 바꾸려면 칸을 <b>길게 누르거나</b> 왼쪽 번호를 누르세요.</p>
+  <p class="hint" style="margin:-4px 0 8px">칸을 <b>한 번 누르면</b> 상태가 바뀌어요 (미정 → 예약 → 올림 → 미정). 칸 옆 <b>💬 버튼</b>을 누르면 댓글·링크 작업 완료 표시가 켜지고(초록), 올림 + 💬 = 완료예요. 시간·주소·메모를 적거나 ‘안 올림’·‘문제’로 바꾸려면 칸을 <b>길게 누르거나</b> 왼쪽 번호를 누르세요.</p>
 
   <div class="scroll"><table>
     <thead><tr id="head"></tr></thead>
@@ -142,8 +144,8 @@ a{color:var(--blue)}
 "use strict";
 const PF=[["yt","유튜브","YT"],["ig","인스타","IG"],["th","스레드","@"],["tt","틱톡","TT"],["nc","클립","N"],["bl","블로그","B"]];
 const ST={none:"미정",sched:"예약",up:"올림",done:"완료",fail:"문제",skip:"안 올림"};
-const ST_HELP={none:"아직 안 정함",sched:"예약해 둠",up:"올라감 · 댓글/링크 아직",done:"올라감 + 댓글·링크까지 끝",fail:"오류·막힘",skip:"이 플랫폼엔 안 올림"};
-const CYCLE=["none","sched","up","done"];
+const ST_HELP={none:"아직 안 정함",sched:"예약해 둠",up:"올라감 · 댓글/링크 아직",done:"올라감 + 💬댓글·링크까지 끝",fail:"오류·막힘",skip:"이 플랫폼엔 안 올림"};
+const CYCLE=["none","sched","up"];
 const KEY="pickpop-board-v1";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -162,12 +164,14 @@ function toast(t){const el=$("#toast");el.textContent=t;el.hidden=false;clearTim
 /* ---------- 상태 계산 ---------- */
 function P(v,k){return (v.p&&v.p[k])||{st:"none"}}
 // 예약인데 시간이 지났으면 '올림(댓글 필요)'로 보여 줌
-function shown(v,k){const p=P(v,k);let s=p.st||"none";
-  if(s==="sched"&&p.at&&new Date(p.at)<=new Date())s="up";return s}
+function raw(v,k){const p=P(v,k);return p.st==="done"?"up":(p.st||"none")}
+function hasCm(v,k){const p=P(v,k);return p.st==="done"||!!p.cm}
+function shown(v,k){const p=P(v,k);let s=raw(v,k);
+  if(s==="sched"&&p.at&&new Date(p.at)<=new Date())s="up";
+  if(s==="up"&&hasCm(v,k))return"done";return s}
 function fmt(at){if(!at)return"";const d=new Date(at);if(isNaN(d))return"";return`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`}
 function label(v,k){const p=P(v,k),s=shown(v,k);
-  if(s==="up"&&(p.st==="sched"))return"댓글 필요";
-  if(s==="up")return"댓글 필요";return ST[s]}
+  if(s==="up")return"댓글 필요";if(s==="done")return"완료·댓글✓";return ST[s]}
 
 /* ---------- 화면 ---------- */
 function tiles(){
@@ -191,7 +195,7 @@ function visible(){const q=$("#q").value.trim().toLowerCase(),b=$("#fBatch").val
     return true}).sort((a,b)=>a.n-b.n)}
 function rows(){const list=visible();
   $("#rows").innerHTML=list.length?list.map(v=>`<tr><td class="v" data-n="${v.n}"><span class="no">${v.n}</span>${v.batch?` <small style="color:var(--mute)">${esc(v.batch)}</small>`:""}<span class="nm">${esc(v.name||"(이름 없음)")}</span></td>`+
-    PF.map(([k])=>{const s=shown(v,k),p=P(v,k);return`<td><button class="cell s-${s}" data-n="${v.n}" data-k="${k}"><b>${label(v,k)}</b><span>${esc(fmt(p.at))||"&nbsp;"}</span></button></td>`}).join("")+`</tr>`).join("")
+    PF.map(([k])=>{const s=shown(v,k),p=P(v,k),cm=hasCm(v,k);return`<td><div style="display:flex;gap:3px;align-items:stretch"><button class="cell s-${s}" data-n="${v.n}" data-k="${k}"><b>${label(v,k)}</b><span>${esc(fmt(p.at))||"&nbsp;"}</span></button><button class="cmb ${cm?"on":""}" data-n="${v.n}" data-k="${k}" title="댓글·링크 작업 ${cm?"완료":"안 함"} (누르면 바뀜)">💬</button></div></td>`}).join("")+`</tr>`).join("")
     :`<tr><td colspan="7" class="empty">${DB.videos.length?"조건에 맞는 영상이 없어요.":"아직 영상이 없어요. 위 ‘영상 번호 추가’에 번호를 넣어 시작하세요."}</td></tr>`}
 function render(){tiles();batches();rows();showSaved()}
 
@@ -202,11 +206,16 @@ $("#rows").addEventListener("pointerdown",e=>{const c=e.target.closest(".cell");
 ["pointerup","pointerleave","pointercancel"].forEach(ev=>$("#rows").addEventListener(ev,()=>{if(press)clearTimeout(press.t)}));
 $("#rows").addEventListener("contextmenu",e=>{if(e.target.closest(".cell"))e.preventDefault()});
 $("#rows").addEventListener("click",e=>{
+  const m=e.target.closest(".cmb");
+  if(m){const v=find(+m.dataset.n),k=m.dataset.k;v.p=v.p||{};const p=v.p[k]=v.p[k]||{st:"none"};
+    if(p.st==="done"){p.st="up";p.cm=true}
+    p.cm=!p.cm;if(p.cm&&(p.st||"none")==="none")p.st="up";save();render();return}
   const c=e.target.closest(".cell");
   if(c){if(press&&press.long){press=null;return}press=null;
     const v=find(+c.dataset.n),k=c.dataset.k;v.p=v.p||{};const p=v.p[k]=v.p[k]||{st:"none"};
-    const cur=shown(v,k);let i=CYCLE.indexOf(cur);const next=CYCLE[(i+1)%CYCLE.length];
-    p.st=next; if(next==="up"&&!p.at)p.at=nowLocal();
+    if(p.st==="done"){p.st="up";p.cm=true}
+    const cur=raw(v,k);let i=CYCLE.indexOf(cur);const next=CYCLE[(i+1)%CYCLE.length];
+    p.st=next;if(next==="none")p.cm=false; if(next==="up"&&!p.at)p.at=nowLocal();
     save();render();return}
   const td=e.target.closest("td.v");if(td)openEd(+td.dataset.n)});
 $("#tiles").addEventListener("click",e=>{const t=e.target.closest("[data-pf]");if(!t)return;pfFilter=pfFilter===t.dataset.pf?"":t.dataset.pf;
@@ -225,9 +234,10 @@ function openEd(n,focusK){const v=find(n);if(!v)return;v.p=v.p||{};
    <label style="flex:1">쇼핑몰<input type="text" id="e-shop" value="${esc(v.shop)}" placeholder="알리/쿠팡/네이버"></label></div>
    <label>상품 링크<input type="text" id="e-link" value="${esc(v.link)}" placeholder="https://"></label>
    ${link?`<p class="hint"><a href="${esc(link)}" target="_blank" rel="noopener">링크 열어 보기 ↗</a></p>`:""}
-   ${PF.map(([k,name,ab])=>{const p=v.p[k]||{st:"none"};const u=/^https?:\/\//.test(p.url||"")?p.url:"";return`<div class="pbox" id="box-${k}" ${k===focusK?'style="border-color:var(--blue);border-width:2px"':""}>
+   ${PF.map(([k,name,ab])=>{const p=Object.assign({},v.p[k]||{st:"none"});if(p.st==="done"){p.st="up";p.cm=true}const u=/^https?:\/\//.test(p.url||"")?p.url:"";return`<div class="pbox" id="box-${k}" ${k===focusK?'style="border-color:var(--blue);border-width:2px"':""}>
      <div class="h"><i class="pf p-${k}">${ab}</i>${name}</div>
-     <div class="stbtns" data-k="${k}">${Object.keys(ST).map(s=>`<button type="button" class="s-${s} ${(p.st||"none")===s?"on":""}" data-s="${s}">${ST[s]}</button>`).join("")}</div>
+     <div class="stbtns" data-k="${k}">${Object.keys(ST).filter(s=>s!=="done").map(s=>`<button type="button" class="s-${s} ${(p.st||"none")===s?"on":""}" data-s="${s}">${s==="up"?"올림":ST[s]}</button>`).join("")}</div>
+     <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="cm-${k}" ${p.cm?"checked":""} style="width:22px;height:22px;margin:0"> 💬 댓글·링크 작업 완료</label>
      <label>예약·공개 시간<input type="datetime-local" id="at-${k}" value="${esc(p.at||"")}"></label>
      <label>영상 주소 (있으면)<input type="text" id="url-${k}" value="${esc(p.url||"")}" placeholder="https://">${u?`<a href="${esc(u)}" target="_blank" rel="noopener" style="font-size:13px">열기 ↗</a>`:""}</label>
      <label>메모<input type="text" id="memo-${k}" value="${esc(p.memo||"")}" placeholder="예: 댓글 고정함, 링크 3번"></label></div>`}).join("")}
@@ -239,7 +249,7 @@ function openEd(n,focusK){const v=find(n);if(!v)return;v.p=v.p||{};
   $("#panel").querySelectorAll(".stbtns").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(!b)return;g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))}));
   $("#panel").querySelectorAll("[data-x]").forEach(b=>b.onclick=closeEd);
   $("#e-save").onclick=()=>{v.name=$("#e-name").value.trim();v.batch=$("#e-batch").value.trim();v.shop=$("#e-shop").value.trim();v.link=$("#e-link").value.trim();v.memo=$("#e-memo").value;
-    PF.forEach(([k])=>{const on=$(`.stbtns[data-k="${k}"] .on`);const o={st:on?on.dataset.s:"none"};
+    PF.forEach(([k])=>{const on=$(`.stbtns[data-k="${k}"] .on`);const o={st:on?on.dataset.s:"none"};if($("#cm-"+k).checked){o.cm=true;if(o.st==="none")o.st="up"}
       const at=$("#at-"+k).value,url=$("#url-"+k).value.trim(),memo=$("#memo-"+k).value.trim();if(at)o.at=at;if(url)o.url=url;if(memo)o.memo=memo;v.p[k]=o});
     save(`${v.n}번 저장했어요`);closeEd();render()};
   $("#e-del").onclick=()=>{if(!confirm(`${v.n}번을 관제판에서 지울까요?`))return;DB.videos=DB.videos.filter(x=>x!==v);save(`${v.n}번을 지웠어요`);closeEd();render()};
@@ -253,7 +263,7 @@ $("#bBulk").onclick=()=>{
   $("#panel").innerHTML=`<div class="row" style="justify-content:space-between"><h3>여러 개 한꺼번에 바꾸기</h3><button class="btn sm" data-x>닫기</button></div>
    <label>번호 범위<input type="text" id="b-no" placeholder="예: 449-488 또는 449,450,455"></label>
    <label>플랫폼<select id="b-pf">${PF.map(([k,n])=>`<option value="${k}">${n}</option>`).join("")}</select></label>
-   <label>바꿀 상태<select id="b-st">${Object.keys(ST).map(s=>`<option value="${s}">${ST[s]} — ${ST_HELP[s]}</option>`).join("")}</select></label>
+   <label>바꿀 상태<select id="b-st">${Object.keys(ST).map(s=>`<option value="${s}">${s==="done"?"완료(올림+댓글 완료)":s==="up"?"올림":ST[s]} — ${ST_HELP[s]}</option>`).join("")}<option value="cmon">댓글 작업 완료 표시만 켜기</option><option value="cmoff">댓글 작업 표시만 끄기</option></select></label>
    <label>첫 영상 시간 (선택)<input type="datetime-local" id="b-at"></label>
    <label>간격 (분, 선택 · 예: 30이면 30분씩 늘어남)<input type="text" id="b-gap" inputmode="numeric" placeholder="비우면 모두 같은 시간"></label>
    <p class="hint">시간을 비우면 기존 시간은 그대로 둬요.</p>
@@ -261,7 +271,7 @@ $("#bBulk").onclick=()=>{
   $("#ov").hidden=false;$("#panel").querySelectorAll("[data-x]").forEach(b=>b.onclick=closeEd);
   $("#b-go").onclick=()=>{const nums=parseNums($("#b-no").value);if(!nums.length)return toast("번호를 적어 주세요");
     const k=$("#b-pf").value,st=$("#b-st").value,at=$("#b-at").value,gap=parseInt($("#b-gap").value)||0;let i=0,miss=0;
-    nums.forEach(n=>{const v=find(n);if(!v){miss++;return}v.p=v.p||{};const p=v.p[k]=v.p[k]||{};p.st=st;
+    nums.forEach(n=>{const v=find(n);if(!v){miss++;return}v.p=v.p||{};const p=v.p[k]=v.p[k]||{};if(st==="cmon"){p.cm=true;if(!p.st||p.st==="none")p.st="up"}else if(st==="cmoff"){p.cm=false;if(p.st==="done")p.st="up"}else if(st==="done"){p.st="up";p.cm=true}else{p.st=st;if(st==="none"||st==="sched")p.cm=false}
       if(at){const d=new Date(at);d.setMinutes(d.getMinutes()+gap*i-d.getTimezoneOffset());p.at=d.toISOString().slice(0,16)}i++});
     save(`${i}개 바꿨어요`+(miss?` (없는 번호 ${miss}개는 건너뜀)`:""));closeEd();render()};
 };
