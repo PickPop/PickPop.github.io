@@ -230,8 +230,7 @@
     .cal-day.is-today { border-color: var(--brand); font-weight: 800; }
     .cal-day.has-memo { background: var(--tint); }
     .cal-day.has-memo::after { content: ""; position: absolute; left: calc(50% - 2.5px); bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--brand); }
-    .cal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; }
-    .cal-foot .check-field { margin: 0; }
+    .cal-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; font-size: 12px; }
     .cal-foot .button { min-height: 28px; }
     #cal-list { display: grid; gap: 6px; max-height: 260px; margin: 10px 0 0; padding: 0; overflow-y: auto; list-style: none; }
     #cal-list[hidden] { display: none; }
@@ -378,7 +377,6 @@
       <div class="cal-week" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
       <div id="cal-grid"></div>
       <div class="cal-foot">
-        <label class="check-field"><input id="cal-weekend-red" type="checkbox"> 주말 빨간색</label>
         <button class="button" id="cal-list-toggle" title="이 달 메모 모아 보기" type="button" aria-expanded="false" aria-controls="cal-list">목록으로 표시</button>
       </div>
       <p class="cal-hint">날짜를 누르면 메모·색 변경, 오른쪽 클릭하면 빨강↔검정</p>
@@ -599,7 +597,7 @@
 
   function makeInitialState() {
     const folder = makeFolder("기본 폴더");
-    return { version: DATA_VERSION, title: DEFAULT_SITE_TITLE, activeFolderId: folder.id, folders: [folder], notes: [], calendar: { weekendRed: true, days: {} } };
+    return { version: DATA_VERSION, title: DEFAULT_SITE_TITLE, activeFolderId: folder.id, folders: [folder], notes: [], calendar: { days: {} } };
   }
 
   function normalizeUrl(value) {
@@ -626,7 +624,7 @@
       const color = ["black", "red"].includes(day.color) ? day.color : "";
       if (text || color) days[key] = { ...(text ? { text } : {}), ...(color ? { color } : {}) };
     }
-    return { weekendRed: calendar?.weekendRed !== false, days };
+    return { days };
   }
 
   function readBackup(data) {
@@ -1264,7 +1262,6 @@
   const calGrid = byId("cal-grid");
   const calList = byId("cal-list");
   const calListToggle = byId("cal-list-toggle");
-  const calWeekendRed = byId("cal-weekend-red");
   const dayDialog = byId("day-dialog");
   const dayText = byId("day-text");
   const dayColor = byId("day-color");
@@ -1278,7 +1275,7 @@
 
   function isRed(date, day) {
     if (day?.color) return day.color === "red";
-    return state.calendar.weekendRed && (date.getDay() === 0 || date.getDay() === 6);
+    return date.getDay() === 0 || date.getDay() === 6;
   }
 
   function dayLabel(date) {
@@ -1313,7 +1310,6 @@
     const today = dayKey(new Date());
     const dates = Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => new Date(year, month, i + 1));
     byId("cal-title").textContent = `${year}년 ${month + 1}월`;
-    calWeekendRed.checked = state.calendar.weekendRed;
     const blanks = Array.from({ length: calMonth.getDay() }, () => element("span"));
     calGrid.replaceChildren(...blanks, ...dates.map((date) => {
       const key = dayKey(date);
@@ -1358,10 +1354,6 @@
     calList.hidden = !calList.hidden;
     calListToggle.textContent = calList.hidden ? "목록으로 표시" : "목록 닫기";
     calListToggle.setAttribute("aria-expanded", String(!calList.hidden));
-  });
-  calWeekendRed.addEventListener("change", () => {
-    state.calendar.weekendRed = calWeekendRed.checked;
-    persist();
   });
   byId("day-form").addEventListener("submit", (event) => {
     event.preventDefault();
