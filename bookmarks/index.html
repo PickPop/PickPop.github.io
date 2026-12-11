@@ -240,6 +240,13 @@
     .cal-dialog-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
     .cal-dialog-actions .primary { margin-left: auto; }
     @media (max-width: 1120px) { .side { position: static; max-height: none; overflow: visible; } }
+    .color-pick { display: flex; gap: 7px; margin: 10px 0 0; padding: 0; border: 0; }
+    .color-pick legend { margin-bottom: 6px; padding: 0; font-size: 12px; font-weight: 700; }
+    .color-pick .button { flex: 1; justify-content: center; }
+    .color-pick [data-color="black"] { color: #111; }
+    .color-pick [data-color="red"] { color: #d6293e; }
+    .color-pick [aria-pressed="true"] { border: 2px solid var(--brand); background: var(--tint); }
+    .cal-hint { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
   </style>
 </head>
 <body>
@@ -372,8 +379,9 @@
       <div id="cal-grid"></div>
       <div class="cal-foot">
         <label class="check-field"><input id="cal-weekend-red" type="checkbox"> 주말 빨간색</label>
-        <button class="button" id="cal-list-toggle" type="button" aria-expanded="false" aria-controls="cal-list">목록으로 표시</button>
+        <button class="button" id="cal-list-toggle" title="이 달 메모 모아 보기" type="button" aria-expanded="false" aria-controls="cal-list">목록으로 표시</button>
       </div>
+      <p class="cal-hint">날짜를 누르면 메모·색 변경, 오른쪽 클릭하면 빨강↔검정</p>
       <ul id="cal-list" hidden></ul>
     </section>
     <section class="notes" aria-labelledby="notes-heading">
@@ -400,13 +408,13 @@
       <label class="field">메모
         <textarea id="day-text" rows="5" maxlength="1000" placeholder="이 날짜의 일정이나 메모"></textarea>
       </label>
-      <label class="field">날짜 숫자 색
-        <select id="day-color">
-          <option value="">기본 (평일 검정, 주말은 설정대로)</option>
-          <option value="black">검정 (평일처럼)</option>
-          <option value="red">빨강 (휴일처럼)</option>
-        </select>
-      </label>
+      <fieldset class="color-pick">
+        <legend>날짜 숫자 색 (누르면 바로 저장)</legend>
+        <input id="day-color" type="hidden">
+        <button class="button" type="button" data-color="black" aria-pressed="false">검정</button>
+        <button class="button" type="button" data-color="red" aria-pressed="false">빨강</button>
+        <button class="button" type="button" data-color="" aria-pressed="false">기본</button>
+      </fieldset>
       <div class="cal-dialog-actions">
         <button class="button" id="day-delete" type="button">삭제</button>
         <button class="button primary" type="submit">저장</button>
@@ -1283,6 +1291,9 @@
     byId("day-dialog-title").textContent = `${date.getFullYear()}년 ${dayLabel(date)}`;
     dayText.value = day?.text || "";
     dayColor.value = day?.color || "";
+    for (const choice of dayDialog.querySelectorAll("[data-color]")) {
+      choice.setAttribute("aria-pressed", String(choice.dataset.color === dayColor.value));
+    }
     dayDelete.hidden = !day;
     dayDialog.showModal();
     dayText.focus();
@@ -1310,6 +1321,11 @@
       const cell = button("cal-day", dayLabel(date), () => openDay(date));
       cell.textContent = String(date.getDate());
       cell.dataset.date = key;
+      cell.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        editingDay = key;
+        saveDay(day?.text || "", isRed(date, day) ? "black" : "red");
+      });
       if (isRed(date, day)) cell.classList.add("is-red");
       if (day?.text) cell.classList.add("has-memo");
       if (key === today) cell.classList.add("is-today");
@@ -1352,6 +1368,9 @@
     saveDay(dayText.value.trim(), dayColor.value);
   });
   dayDelete.addEventListener("click", () => saveDay("", ""));
+  for (const choice of dayDialog.querySelectorAll("[data-color]")) {
+    choice.addEventListener("click", () => saveDay(dayText.value.trim(), choice.dataset.color));
+  }
 
   function render() {
     siteTitle.textContent = state.title;
