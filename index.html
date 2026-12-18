@@ -42,6 +42,9 @@ a.item.hit{border-color:var(--pink);box-shadow:0 0 0 3px color-mix(in srgb,var(-
 .shop{font-weight:700}
 .shop.cp{color:var(--cp)}.shop.ali{color:var(--ali)}.shop.nv{color:#03a94d}
 .go{font-weight:700;font-size:14px;color:var(--pink);white-space:nowrap}
+.latest{border-top:2px dashed var(--line);padding-top:18px;padding-bottom:28px}
+.latest h2{font:22px "Black Han Sans",sans-serif;margin:0 0 4px}
+.latest p.sm{margin:0 0 12px;font-size:13px;color:var(--mute)}
 footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;color:var(--mute)}
 footer p{margin:0 0 6px}
 @media(prefers-reduced-motion:reduce){a.item{transition:none}}
@@ -70,6 +73,11 @@ footer p{margin:0 0 6px}
       <button type="button" data-s="네이버" aria-pressed="false">네이버</button>
     </div>
     <div class="list" id="list"></div>
+    <section class="latest" aria-labelledby="lt">
+      <h2 id="lt">가장 최근 링크</h2>
+      <p class="sm">알리·네이버·쿠팡에서 가장 최근에 올린 상품이에요. 누르면 바로 열려요.</p>
+      <div class="list" id="latest"></div>
+    </section>
   </div>
 </main>
 
@@ -87,6 +95,12 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const list=document.getElementById('list'),msg=document.getElementById('msg'),q=document.getElementById('q');
 let shop='all',kw='';
 const rows=[...D].sort((a,b)=>b[0]-a[0]);
+const card=r=>
+    `<a class="item" href="${esc(r[4])}" target="_blank" rel="sponsored noopener">
+      <span class="no">${r[0]}</span>
+      <span><span class="nm">${esc(r[1])}</span><span class="meta" style="display:block"><span class="shop ${r[3]==='쿠팡'?'cp':r[3]==='네이버'?'nv':'ali'}">${esc(r[3])}</span> · ${esc(r[2])}</span></span>
+      <span class="go">보기 →</span></a>`;
+document.getElementById('latest').innerHTML=['알리','네이버','쿠팡'].map(sh=>rows.find(r=>r[3]===sh)).filter(Boolean).map(card).join('');
 function render(){
   const f=rows.filter(r=>(shop==='all'||r[3]===shop)&&(!kw||r[1].toLowerCase().replace(/\s/g,'').includes(kw)));
   if(!f.length){list.innerHTML='<p class="msg">찾는 상품이 없어요. 다른 단어로 찾아보세요.</p>';return}
