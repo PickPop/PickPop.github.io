@@ -21,9 +21,16 @@ main{padding-block:22px}
 .all:disabled{opacity:.5;cursor:default}
 .msg{min-height:24px;margin:12px 2px;font-size:15px;font-weight:500}
 .msg.warn{color:var(--pink)}
+.next{display:block;margin:6px 0 14px;background:var(--card);border:2px solid var(--pink);border-radius:16px;padding:10px}
+.next[hidden]{display:none}
+.nextbtn{display:block;width:100%;font:700 18px "Noto Sans KR",sans-serif;background:var(--pink);color:#fff;border:0;border-radius:12px;padding:14px 12px;text-decoration:none;line-height:1.35;text-align:center}
+.nextbtn:active{transform:translate(1px,1px)}
+.nextbtn small{display:block;font-weight:500;font-size:13px;opacity:.95;margin-top:3px}
+.nextsub{margin:8px 4px 2px;font-size:13px;color:var(--mute)}
 h2{font-size:15px;margin:22px 2px 8px;color:var(--mute);font-weight:700}
 .item{display:flex;align-items:center;gap:12px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;color:inherit;text-decoration:none}
 .item.need{border-color:var(--pink);box-shadow:0 0 0 3px color-mix(in srgb,var(--pink) 30%,transparent)}
+.item.done{opacity:.6}
 .no{font:22px "Black Han Sans",sans-serif;min-width:2.6em;text-align:center}
 .nm{font-weight:700;line-height:1.35;display:block}
 .meta{font-size:13px;color:var(--mute)}
@@ -40,19 +47,25 @@ footer a{color:inherit}
   <div class="wrap">
     <a class="brand" href="../"><span class="dot">P</span>PickPop 픽팝</a>
     <h1>최신 상품 3개<br>한꺼번에 열기</h1>
-    <p class="sub">알리·네이버·쿠팡에서 가장 최근에 소개한 상품 하나씩이에요. 아래 분홍 버튼을 누르면 3개가 새 탭으로 열려요.</p>
+    <p class="sub">알리·네이버·쿠팡에서 가장 최근에 소개한 상품 하나씩이에요. 아래 분홍 버튼을 누르면 3개가 새 탭으로 차례대로 열려요.</p>
   </div>
 </header>
 
 <main class="pad">
   <div class="wrap">
     <button type="button" class="all" id="all" disabled>불러오는 중…</button>
-    <p class="msg" id="msg" role="status"></p>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+
+    <div class="next" id="next" hidden>
+      <a class="nextbtn" id="nextBtn" href="#" target="_blank" rel="sponsored noopener"></a>
+      <p class="nextsub" id="nextSub">브라우저가 한 번에 여러 탭을 막았을 때, 이 버튼으로 한 개씩 차례로 새 탭에 열려요.</p>
+    </div>
 
     <h2>하나씩 열기</h2>
     <div id="list"></div>
 
-    <p class="tip">💡 버튼을 눌렀는데 탭이 1개만 열렸다면, 브라우저가 "팝업 차단"을 한 거예요. 주소창 오른쪽의 차단 표시를 눌러 <b>pickpop.github.io 팝업 항상 허용</b>을 고르거나, 위 목록에서 하나씩 눌러 주세요.</p>
+    <p class="tip">💡 버튼을 눌러 탭이 1개만 열렸다면 브라우저의 <b>팝업 차단</b> 때문이에요. 바로 위에 나타나는 <b>다음 상품 열기</b> 버튼을 차례로 누르면 상품이 하나씩 새 탭으로 열려요.<br>
+    팝업을 항상 허용해 두려면: 휴대폰 크롬은 주소창 왼쪽 사이트 설정 아이콘 → <b>팝업 및 리디렉션 → 허용</b>, PC 크롬은 주소창 오른쪽 <b>팝업 차단</b> 아이콘 → <b>pickpop.github.io 항상 허용</b>.</p>
   </div>
 </main>
 
@@ -71,29 +84,98 @@ footer a{color:inherit}
 const SHOPS=[['알리','ali'],['네이버','nv'],['쿠팡','cp']];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn=document.getElementById('all'),msg=document.getElementById('msg'),list=document.getElementById('list');
-let picks=[];
+const next=document.getElementById('next'),nextBtn=document.getElementById('nextBtn');
+let picks=[],todo=[],opened=new Set(),busy=false;
+
+function nm(i){return `${picks[i][3]} ${picks[i][0]}번`;}
 
 function show(){
   list.innerHTML=picks.map((r,i)=>
     `<a class="item" id="p${i}" href="${esc(r[4])}" target="_blank" rel="sponsored noopener">
       <span class="no">${r[0]}</span>
       <span><span class="nm">${esc(r[1])}</span><span class="meta"><span class="shop ${r.cls}">${esc(r[3])}</span> · ${esc(r[2])}</span></span>
-      <span class="go">열기 →</span></a>`).join('');
+      <span class="go" id="go${i}">열기 →</span></a>`).join('');
   btn.disabled=false;
-  btn.innerHTML=`🛍️ 최신 상품 ${picks.length}개 새 탭으로 열기<small>${picks.map(r=>esc(r[3])+' '+r[0]+'번').join(' · ')}</small>`;
+  btn.innerHTML=`🛍️ 최신 상품 ${picks.length}개 새 탭으로 열기<small>${picks.map((r,i)=>esc(r[3])+' '+r[0]+'번').join(' → ')}</small>`;
+}
+
+function paint(){
+  picks.forEach((r,i)=>{
+    const el=document.getElementById('p'+i),go=document.getElementById('go'+i);
+    if(!el||!go)return;
+    const on=opened.has(i),cur=todo[0]===i;
+    el.classList.toggle('need',cur);
+    el.classList.toggle('done',on);
+    go.textContent=on?'열림 ✓':(cur?'지금 열 차례 →':'열기 →');
+  });
+  if(todo.length){
+    const i=todo[0];
+    next.hidden=false;
+    nextBtn.href=picks[i][4];
+    nextBtn.innerHTML=`👉 다음 상품 열기: ${esc(nm(i))}<small>${todo.length}개 남음 · 누르면 새 탭으로 열려요</small>`;
+  }else{
+    next.hidden=true;
+  }
+}
+
+function finishAll(){
+  msg.className='msg';
+  msg.textContent=`${picks.map((r,i)=>nm(i)).join(' → ')} 순서로 새 탭 ${picks.length}개를 모두 열었어요. 탭이 하나만 보이면 브라우저의 탭 목록을 확인해 주세요.`;
 }
 
 // 방문자가 버튼을 직접 눌렀을 때만 실행된다(페이지를 열기만 해서는 아무 탭도 안 열림).
+// 한 번의 클릭(사용자 제스처) 안에서 알리→네이버→쿠팡 순서로 window.open을 호출한다.
+// (크롬 등은 제스처 하나에 새 탭을 1개만 허용하므로, 막힌 상품은 아래 '다음 상품 열기' 버튼으로 이어서 연다.)
+// 창마다 다른 이름을 주어 기존 창을 재사용하지 않고 각각 새 탭으로 열리게 한다.
 btn.addEventListener('click',()=>{
-  const miss=[];
+  if(busy||!picks.length)return;
+  busy=true;setTimeout(()=>{busy=false},800);
+  opened=new Set();todo=[];
+  const stamp=Date.now();
   picks.forEach((r,i)=>{
-    const w=window.open(r[4],'_blank');
-    const el=document.getElementById('p'+i);
-    if(w){try{w.opener=null}catch(e){} el.classList.remove('need');el.querySelector('.go').textContent='열림 ✓'}
-    else{miss.push(r[3]);el.classList.add('need');el.querySelector('.go').textContent='눌러서 열기 →'}
+    let w=null;
+    try{w=window.open(r[4],'pickpop_'+r[0]+'_'+stamp+'_'+i);}catch(e){}
+    if(w){try{w.opener=null}catch(e){}opened.add(i);}
+    else todo.push(i);
   });
-  if(miss.length){msg.className='msg warn';msg.textContent=`브라우저가 ${miss.join('·')} 탭을 막았어요. 아래 분홍 테두리 상품을 눌러 주세요.`}
-  else{msg.className='msg';msg.textContent=`${picks.length}개 탭을 열었어요. 위쪽 탭을 확인해 주세요.`}
+  paint();
+  if(!todo.length){
+    finishAll();
+  }else if(opened.size){
+    msg.className='msg warn';
+    msg.textContent=`${opened.size}개 탭을 열었어요. 브라우저가 한 번에 여러 탭을 막아서, 남은 ${todo.length}개(${todo.map(i=>nm(i)).join(' · ')})는 위의 분홍 '다음 상품 열기' 버튼을 눌러 차례대로 열어 주세요.`;
+  }else{
+    msg.className='msg warn';
+    msg.textContent=`브라우저가 팝업을 막아 새 탭이 열리지 않았어요. 위의 분홍 '다음 상품 열기' 버튼을 누르면 ${nm(todo[0])}부터 차례대로 새 탭으로 열려요.`;
+  }
+});
+
+// 팝업 차단으로 못 연 상품은 실제 링크(a[target=_blank]) 버튼으로 하나씩 차례로 연다.
+// 버튼을 누를 때마다(새 제스처) 다음 상품으로 넘어간다.
+nextBtn.addEventListener('click',()=>{
+  if(!todo.length)return;
+  const i=todo[0],was=nm(i);
+  // 버튼의 href를 바꾸면 브라우저가 링크를 여는 기본 동작이 바뀐 주소로 가버린다.
+  // 지금 눌린 주소로 새 탭이 열린 뒤(기본 동작 뒤)에 다음 차례로 넘긴다.
+  setTimeout(()=>{
+    if(todo[0]!==i)return;
+    todo.shift();
+    opened.add(i);
+    paint();
+    if(!todo.length){finishAll();}
+    else{msg.textContent=`${was}을 열었어요. 이어서 ${nm(todo[0])}을 위의 분홍 버튼으로 열어 주세요.`;}
+  },50);
+});
+
+// 아래 '하나씩 열기' 목록에서 직접 눌러도 같은 순서로 진행된다.
+list.addEventListener('click',e=>{
+  const a=e.target.closest&&e.target.closest('a.item');
+  if(!a)return;
+  const i=parseInt(a.id.slice(1),10);
+  if(todo.includes(i)){
+    todo=todo.filter(k=>k!==i);opened.add(i);paint();
+    if(!todo.length)finishAll();
+  }
 });
 
 fetch('../',{cache:'no-cache'}).then(r=>r.text()).then(t=>{
