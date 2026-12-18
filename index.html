@@ -44,6 +44,11 @@ a.item.hit{border-color:var(--pink);box-shadow:0 0 0 3px color-mix(in srgb,var(-
 .go{font-weight:700;font-size:14px;color:var(--pink);white-space:nowrap}
 footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;color:var(--mute)}
 footer p{margin:0 0 6px}
+.latest{margin:22px auto 0;background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.latest button{font:700 17px "Noto Sans KR",sans-serif;background:var(--pink);color:#fff;border:0;border-radius:12px;padding:12px 14px;cursor:pointer;line-height:1.35;text-align:left}
+.latest button small{display:block;font-weight:500;font-size:13px;opacity:.95}
+.latest p{margin:0;font-size:13px;color:var(--mute)}
+.latest a{color:var(--pink);font-weight:700}
 @media(prefers-reduced-motion:reduce){a.item{transition:none}}
 </style>
 
@@ -63,6 +68,10 @@ footer p{margin:0 0 6px}
 
 <main class="pad">
   <div class="wrap">
+    <div class="latest" id="latest">
+      <button type="button" id="openLatest">🛍️ 알리·네이버·쿠팡 최신 상품 3개 한꺼번에 열기<small id="latestNames"></small></button>
+      <p id="latestMsg">누르면 위 3개 상품이 새 탭으로 열려요. 하나만 열리면 <a href="latest/">최신 상품 페이지</a>에서 하나씩 눌러 주세요.</p>
+    </div>
     <div class="tabs" id="tabs">
       <button type="button" data-s="all" aria-pressed="true">전체</button>
       <button type="button" data-s="쿠팡" aria-pressed="false">쿠팡</button>
@@ -75,6 +84,7 @@ footer p{margin:0 0 6px}
 
 <footer class="pad">
   <div class="wrap">
+    <p>이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
     <p>이 페이지의 링크는 쿠팡 파트너스·알리익스프레스·네이버 쇼핑 커넥트 제휴 링크로, 구매 시 일정 수수료를 받을 수 있어요. 구매 가격은 똑같아요.</p>
     <p>가격은 2026년 12월 기준 대략이며 시점·옵션·환율에 따라 달라질 수 있어요.</p>
   </div>
@@ -118,6 +128,16 @@ function search(){
 document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();search();q.blur()});
 q.addEventListener('input',()=>{if(!/^\d+$/.test(q.value.trim()))search()});
 render();
+// 최신 상품 3개 한꺼번에 열기: 가게별로 번호가 가장 큰 상품. 방문자가 버튼을 눌렀을 때만 열림.
+{
+  const L=['알리','네이버','쿠팡'].map(s=>rows.find(r=>r[3]===s)).filter(Boolean);
+  document.getElementById('latestNames').textContent=L.map(r=>`${r[3]} ${r[0]}번`).join(' · ');
+  document.getElementById('openLatest').addEventListener('click',()=>{
+    const miss=L.filter(r=>{const w=window.open(r[4],'_blank');if(w){try{w.opener=null}catch(e){}}return !w}).map(r=>r[3]);
+    const m=document.getElementById('latestMsg');
+    m.innerHTML=miss.length?`브라우저가 ${esc(miss.join('·'))} 탭을 막았어요. <a href="latest/">최신 상품 페이지</a>에서 하나씩 눌러 주세요.`:`${L.length}개 탭을 열었어요. 위쪽 탭을 확인해 주세요.`;
+  });
+}
 const h=location.hash.match(/^#(\d+)$/);if(h)find(+h[1]);
 }
 </script>

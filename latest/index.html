@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PickPop 최신 상품 3개 한꺼번에 열기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffdf3,#141414);--card:light-dark(#ffffff,#1f1f1f);--ink:light-dark(#141414,#f5f5f0);--mute:light-dark(#5b5b55,#b4b4ac);--line:light-dark(#ece7cf,#333);--pop:#ffd60a;--pink:#ff2e63;--cp:light-dark(#e0301e,#ff6a55);--ali:light-dark(#d4570f,#ff9a4d);--nv:#03a94d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif}
+.pad{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:640px;margin:0 auto}
+.top{background:var(--pop);color:#141414;padding-top:28px;padding-bottom:24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;color:#141414;text-decoration:none}
+.dot{width:30px;height:30px;border-radius:50%;background:#141414;color:var(--pop);display:grid;place-items:center;font:20px "Black Han Sans",sans-serif}
+h1{font:clamp(28px,6.5vw,42px)/1.1 "Black Han Sans",sans-serif;letter-spacing:-.02em;margin:14px 0 8px}
+.sub{margin:0;font-size:16px}
+main{padding-block:22px}
+.all{display:block;width:100%;font:700 19px "Noto Sans KR",sans-serif;background:var(--pink);color:#fff;border:2px solid #141414;border-radius:16px;box-shadow:4px 4px 0 #141414;padding:16px 14px;cursor:pointer;line-height:1.35}
+.all small{display:block;font-weight:500;font-size:14px;opacity:.95;margin-top:2px}
+.all:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #141414}
+.all:disabled{opacity:.5;cursor:default}
+.msg{min-height:24px;margin:12px 2px;font-size:15px;font-weight:500}
+.msg.warn{color:var(--pink)}
+h2{font-size:15px;margin:22px 2px 8px;color:var(--mute);font-weight:700}
+.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;color:inherit;text-decoration:none}
+.item.need{border-color:var(--pink);box-shadow:0 0 0 3px color-mix(in srgb,var(--pink) 30%,transparent)}
+.no{font:22px "Black Han Sans",sans-serif;min-width:2.6em;text-align:center}
+.nm{font-weight:700;line-height:1.35;display:block}
+.meta{font-size:13px;color:var(--mute)}
+.shop{font-weight:700}.shop.cp{color:var(--cp)}.shop.ali{color:var(--ali)}.shop.nv{color:var(--nv)}
+.go{margin-left:auto;font-weight:700;font-size:14px;color:var(--pink);white-space:nowrap}
+.tip{font-size:14px;color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin-top:14px}
+footer{border-top:1px solid var(--line);padding-block:18px 32px;font-size:13px;color:var(--mute)}
+footer p{margin:0 0 6px}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<header class="top pad">
+  <div class="wrap">
+    <a class="brand" href="../"><span class="dot">P</span>PickPop 픽팝</a>
+    <h1>최신 상품 3개<br>한꺼번에 열기</h1>
+    <p class="sub">알리·네이버·쿠팡에서 가장 최근에 소개한 상품 하나씩이에요. 아래 분홍 버튼을 누르면 3개가 새 탭으로 열려요.</p>
+  </div>
+</header>
+
+<main class="pad">
+  <div class="wrap">
+    <button type="button" class="all" id="all" disabled>불러오는 중…</button>
+    <p class="msg" id="msg" role="status"></p>
+
+    <h2>하나씩 열기</h2>
+    <div id="list"></div>
+
+    <p class="tip">💡 버튼을 눌렀는데 탭이 1개만 열렸다면, 브라우저가 "팝업 차단"을 한 거예요. 주소창 오른쪽의 차단 표시를 눌러 <b>pickpop.github.io 팝업 항상 허용</b>을 고르거나, 위 목록에서 하나씩 눌러 주세요.</p>
+  </div>
+</main>
+
+<footer class="pad">
+  <div class="wrap">
+    <p>이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+    <p>이 포스팅은 네이버 쇼핑 커넥트 활동의 일환으로, 판매 발생 시 수수료를 제공받습니다.</p>
+    <p>알리익스프레스 링크도 제휴 링크라 구매 시 일정 수수료를 받을 수 있어요. 구매 가격은 똑같아요.</p>
+    <p><a href="../">← 전체 상품 링크 모음으로</a></p>
+  </div>
+</footer>
+
+<script>
+{
+// 링크모음(메인 index.html)의 상품 목록에서 가게별로 번호가 가장 큰(=가장 최근) 상품을 자동으로 고른다.
+const SHOPS=[['알리','ali'],['네이버','nv'],['쿠팡','cp']];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=document.getElementById('all'),msg=document.getElementById('msg'),list=document.getElementById('list');
+let picks=[];
+
+function show(){
+  list.innerHTML=picks.map((r,i)=>
+    `<a class="item" id="p${i}" href="${esc(r[4])}" target="_blank" rel="sponsored noopener">
+      <span class="no">${r[0]}</span>
+      <span><span class="nm">${esc(r[1])}</span><span class="meta"><span class="shop ${r.cls}">${esc(r[3])}</span> · ${esc(r[2])}</span></span>
+      <span class="go">열기 →</span></a>`).join('');
+  btn.disabled=false;
+  btn.innerHTML=`🛍️ 최신 상품 ${picks.length}개 새 탭으로 열기<small>${picks.map(r=>esc(r[3])+' '+r[0]+'번').join(' · ')}</small>`;
+}
+
+// 방문자가 버튼을 직접 눌렀을 때만 실행된다(페이지를 열기만 해서는 아무 탭도 안 열림).
+btn.addEventListener('click',()=>{
+  const miss=[];
+  picks.forEach((r,i)=>{
+    const w=window.open(r[4],'_blank');
+    const el=document.getElementById('p'+i);
+    if(w){try{w.opener=null}catch(e){} el.classList.remove('need');el.querySelector('.go').textContent='열림 ✓'}
+    else{miss.push(r[3]);el.classList.add('need');el.querySelector('.go').textContent='눌러서 열기 →'}
+  });
+  if(miss.length){msg.className='msg warn';msg.textContent=`브라우저가 ${miss.join('·')} 탭을 막았어요. 아래 분홍 테두리 상품을 눌러 주세요.`}
+  else{msg.className='msg';msg.textContent=`${picks.length}개 탭을 열었어요. 위쪽 탭을 확인해 주세요.`}
+});
+
+fetch('../',{cache:'no-cache'}).then(r=>r.text()).then(t=>{
+  const m=t.match(/const D=(\[[\s\S]*?\]);\n/);
+  const D=JSON.parse(m[1]);
+  picks=SHOPS.map(([s,cls])=>{
+    const r=D.filter(x=>x[3]===s).sort((a,b)=>b[0]-a[0])[0];
+    if(r)r.cls=cls;return r;
+  }).filter(Boolean);
+  if(!picks.length)throw new Error('empty');
+  show();
+}).catch(()=>{
+  btn.textContent='상품을 불러오지 못했어요';
+  msg.className='msg warn';
+  msg.innerHTML='잠시 뒤 새로고침하거나 <a href="../">전체 링크 모음</a>에서 찾아 주세요.';
+});
+}
+</script>
+</body>
+</html>
